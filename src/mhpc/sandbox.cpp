@@ -271,12 +271,11 @@ Json sandbox_policy_to_json(const SandboxPolicy& policy) {
   out.set("mounts", std::move(mounts));
   out.set("allow_network", Json::boolean(policy.flag(SandboxFlag::k_allow_network)));
   Json unshare = Json::array();
-  for (const auto& [index, name] :
-       {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
-        {SandboxFlag::k_unshare_pid, "pid"},
-        {SandboxFlag::k_unshare_ipc, "ipc"},
-        {SandboxFlag::k_unshare_uts, "uts"},
-        {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
+  for (const auto& [index, name] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
+                                    {SandboxFlag::k_unshare_pid, "pid"},
+                                    {SandboxFlag::k_unshare_ipc, "ipc"},
+                                    {SandboxFlag::k_unshare_uts, "uts"},
+                                    {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
     if (policy.flag(index)) {
       unshare.push_back(Json::string(name));
     }
@@ -317,21 +316,19 @@ Result<SandboxPolicy> sandbox_policy_from_json(const Json& value) {
   policy.set_flag(SandboxFlag::k_die_with_parent, true);
   policy.set_flag(SandboxFlag::k_new_session, true);
   policy.set_flag(SandboxFlag::k_clearenv, true);
-  for (const auto& [index, name] :
-       {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
-        {SandboxFlag::k_unshare_pid, "pid"},
-        {SandboxFlag::k_unshare_ipc, "ipc"},
-        {SandboxFlag::k_unshare_uts, "uts"},
-        {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
+  for (const auto& [index, name] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
+                                    {SandboxFlag::k_unshare_pid, "pid"},
+                                    {SandboxFlag::k_unshare_ipc, "ipc"},
+                                    {SandboxFlag::k_unshare_uts, "uts"},
+                                    {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
     policy.set_flag(index, true);
   }
   if (const Json* unshare = value.find("unshare"); unshare != nullptr && unshare->is_array()) {
-    for (const auto& [index, name] :
-         {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
-          {SandboxFlag::k_unshare_pid, "pid"},
-          {SandboxFlag::k_unshare_ipc, "ipc"},
-          {SandboxFlag::k_unshare_uts, "uts"},
-          {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
+    for (const auto& [index, name] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
+                                      {SandboxFlag::k_unshare_pid, "pid"},
+                                      {SandboxFlag::k_unshare_ipc, "ipc"},
+                                      {SandboxFlag::k_unshare_uts, "uts"},
+                                      {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
       bool enabled = false;
       for (const Json& item : unshare->array_items()) {
         if (item.as_string().value_or("") == name) {

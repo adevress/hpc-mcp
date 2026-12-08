@@ -47,101 +47,97 @@ namespace {
   return schema;
 }
 
-[[nodiscard]] Json executor_id_property() { return string_property("Target executor id (optional when a single executor is connected)"); }
+[[nodiscard]] Json executor_id_property() {
+  return string_property("Target executor id (optional when a single executor is connected)");
+}
 
 [[nodiscard]] std::vector<McpToolDef> build_tools() {
   std::vector<McpToolDef> tools;
 
-  tools.push_back(McpToolDef{
-      "cluster_list_executors", "List the executors connected to this mhpc server.",
-      object_schema({}, {})});
+  tools.push_back(
+      McpToolDef{"cluster_list_executors", "List the executors connected to this mhpc server.", object_schema({}, {})});
 
-  tools.push_back(McpToolDef{
-      "slurm_get_cluster_overview", "Summarize the Slurm cluster: partitions, node occupancy and the caller's jobs.",
-      object_schema({{"executor_id", executor_id_property()}}, {})});
+  tools.push_back(McpToolDef{"slurm_get_cluster_overview",
+                             "Summarize the Slurm cluster: partitions, node occupancy and the caller's jobs.",
+                             object_schema({{"executor_id", executor_id_property()}}, {})});
 
-  tools.push_back(McpToolDef{
-      "slurm_list_partitions", "List Slurm partitions / queues with occupancy and limits.",
-      object_schema({{"executor_id", executor_id_property()}}, {})});
+  tools.push_back(McpToolDef{"slurm_list_partitions", "List Slurm partitions / queues with occupancy and limits.",
+                             object_schema({{"executor_id", executor_id_property()}}, {})});
 
-  tools.push_back(McpToolDef{
-      "slurm_list_nodes", "List Slurm nodes with state, CPUs, memory and GRES.",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"partition", string_property("Restrict to one partition")},
-                     {"state", string_property("Restrict to one node state")}},
-                    {})});
+  tools.push_back(McpToolDef{"slurm_list_nodes", "List Slurm nodes with state, CPUs, memory and GRES.",
+                             object_schema({{"executor_id", executor_id_property()},
+                                            {"partition", string_property("Restrict to one partition")},
+                                            {"state", string_property("Restrict to one node state")}},
+                                           {})});
 
   tools.push_back(McpToolDef{
       "slurm_get_node_hardware", "Detailed hardware of one node (CPU, memory, GPUs, NICs, features).",
       object_schema({{"executor_id", executor_id_property()}, {"node_name", string_property("Node hostname")}},
                     {"node_name"})});
 
-  tools.push_back(McpToolDef{
-      "slurm_submit_job", "Submit a batch script through sbatch (optionally wrapped in the sandbox).",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"script", string_property("Batch script content")},
-                     {"name", string_property("Job name (-J)")},
-                     {"ntasks", integer_property("Number of tasks (-n)")},
-                     {"nodes", integer_property("Number of nodes (-N)")},
-                     {"exclusive", boolean_property("Request exclusive nodes (--exclusive)")},
-                     {"partition", string_property("Partition (-p)")},
-                     {"qos", string_property("QOS (-q)")},
-                     {"account", string_property("Account (-A)")},
-                     {"cpus_per_task", integer_property("CPUs per task (-c)")},
-                     {"mem", string_property("Memory (--mem)")},
-                     {"gres", string_property("Generic resources (--gres)")},
-                     {"time_limit", string_property("Time limit (-t)")},
-                     {"working_dir", string_property("Working directory (-D)")},
-                     {"output_path", string_property("stdout path (-o)")},
-                     {"error_path", string_property("stderr path (-e)")},
-                     {"sandbox_wrap", boolean_property("Wrap the script in the operator sandbox")}},
-                    {"script"})});
+  tools.push_back(
+      McpToolDef{"slurm_submit_job", "Submit a batch script through sbatch (optionally wrapped in the sandbox).",
+                 object_schema({{"executor_id", executor_id_property()},
+                                {"script", string_property("Batch script content")},
+                                {"name", string_property("Job name (-J)")},
+                                {"ntasks", integer_property("Number of tasks (-n)")},
+                                {"nodes", integer_property("Number of nodes (-N)")},
+                                {"exclusive", boolean_property("Request exclusive nodes (--exclusive)")},
+                                {"partition", string_property("Partition (-p)")},
+                                {"qos", string_property("QOS (-q)")},
+                                {"account", string_property("Account (-A)")},
+                                {"cpus_per_task", integer_property("CPUs per task (-c)")},
+                                {"mem", string_property("Memory (--mem)")},
+                                {"gres", string_property("Generic resources (--gres)")},
+                                {"time_limit", string_property("Time limit (-t)")},
+                                {"working_dir", string_property("Working directory (-D)")},
+                                {"output_path", string_property("stdout path (-o)")},
+                                {"error_path", string_property("stderr path (-e)")},
+                                {"sandbox_wrap", boolean_property("Wrap the script in the operator sandbox")}},
+                               {"script"})});
 
-  tools.push_back(McpToolDef{
-      "slurm_list_jobs", "List active Slurm jobs visible to the executor user.",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"all_users", boolean_property("List every user's jobs")},
-                     {"partition", string_property("Restrict to one partition")}},
-                    {})});
+  tools.push_back(McpToolDef{"slurm_list_jobs", "List active Slurm jobs visible to the executor user.",
+                             object_schema({{"executor_id", executor_id_property()},
+                                            {"all_users", boolean_property("List every user's jobs")},
+                                            {"partition", string_property("Restrict to one partition")}},
+                                           {})});
 
-  tools.push_back(McpToolDef{
-      "slurm_get_job", "Detailed status of one job (scontrol, falling back to sacct).",
-      object_schema({{"executor_id", executor_id_property()}, {"job_id", string_property("Slurm job id")}},
-                    {"job_id"})});
+  tools.push_back(
+      McpToolDef{"slurm_get_job", "Detailed status of one job (scontrol, falling back to sacct).",
+                 object_schema({{"executor_id", executor_id_property()}, {"job_id", string_property("Slurm job id")}},
+                               {"job_id"})});
 
-  tools.push_back(McpToolDef{
-      "slurm_get_job_logs", "Read the stdout/stderr of a job inside the sandbox.",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"job_id", string_property("Slurm job id")},
-                     {"stream", string_property("stdout or stderr")},
-                     {"tail_lines", integer_property("Return only the last N lines")},
-                     {"offset_bytes", integer_property("Byte offset to read from")},
-                     {"max_bytes", integer_property("Maximum bytes to return (capped at 1 MiB)")}},
-                    {"job_id"})});
+  tools.push_back(
+      McpToolDef{"slurm_get_job_logs", "Read the stdout/stderr of a job inside the sandbox.",
+                 object_schema({{"executor_id", executor_id_property()},
+                                {"job_id", string_property("Slurm job id")},
+                                {"stream", string_property("stdout or stderr")},
+                                {"tail_lines", integer_property("Return only the last N lines")},
+                                {"offset_bytes", integer_property("Byte offset to read from")},
+                                {"max_bytes", integer_property("Maximum bytes to return (capped at 1 MiB)")}},
+                               {"job_id"})});
 
-  tools.push_back(McpToolDef{
-      "sandbox_get_policy", "Return the active sandbox policy of the executor.",
-      object_schema({{"executor_id", executor_id_property()}}, {})});
+  tools.push_back(McpToolDef{"sandbox_get_policy", "Return the active sandbox policy of the executor.",
+                             object_schema({{"executor_id", executor_id_property()}}, {})});
 
   tools.push_back(McpToolDef{
       "sandbox_fs_list", "List a directory inside the sandbox (defaults to the working directory).",
       object_schema({{"executor_id", executor_id_property()}, {"path", string_property("Directory path")}}, {})});
 
-  tools.push_back(McpToolDef{
-      "sandbox_fs_read", "Read a file inside the sandbox.",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"path", string_property("File path")},
-                     {"offset_bytes", integer_property("Byte offset to read from")},
-                     {"max_bytes", integer_property("Maximum bytes to return (capped at 1 MiB)")}},
-                    {"path"})});
+  tools.push_back(
+      McpToolDef{"sandbox_fs_read", "Read a file inside the sandbox.",
+                 object_schema({{"executor_id", executor_id_property()},
+                                {"path", string_property("File path")},
+                                {"offset_bytes", integer_property("Byte offset to read from")},
+                                {"max_bytes", integer_property("Maximum bytes to return (capped at 1 MiB)")}},
+                               {"path"})});
 
-  tools.push_back(McpToolDef{
-      "sandbox_fs_write", "Write a file inside the sandbox.",
-      object_schema({{"executor_id", executor_id_property()},
-                     {"path", string_property("File path")},
-                     {"content", string_property("File content (UTF-8)")},
-                     {"create_parents", boolean_property("Create missing parent directories")}},
-                    {"path", "content"})});
+  tools.push_back(McpToolDef{"sandbox_fs_write", "Write a file inside the sandbox.",
+                             object_schema({{"executor_id", executor_id_property()},
+                                            {"path", string_property("File path")},
+                                            {"content", string_property("File content (UTF-8)")},
+                                            {"create_parents", boolean_property("Create missing parent directories")}},
+                                           {"path", "content"})});
 
   return tools;
 }

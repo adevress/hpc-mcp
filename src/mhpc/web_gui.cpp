@@ -105,10 +105,9 @@ std::string render_executor_table(const std::vector<ExecutorSummary>& executors)
                                               executor.flag(ExecutorSummaryFlag::k_slurm_available)));
     table += fmt::format("<td>{}</td>", badge(executor.bwrap_version.empty() ? "n/a" : executor.bwrap_version,
                                               executor.flag(ExecutorSummaryFlag::k_bwrap_available)));
-    table += fmt::format(
-        "<td><button hx-post=\"/ui/executors/{0}/disconnect\" hx-target=\"#executors\" "
-        "hx-confirm=\"Disconnect {1}?\">Disconnect</button></td>",
-        html_escape(executor.executor_id), html_escape(executor.name));
+    table += fmt::format("<td><button hx-post=\"/ui/executors/{0}/disconnect\" hx-target=\"#executors\" "
+                         "hx-confirm=\"Disconnect {1}?\">Disconnect</button></td>",
+                         html_escape(executor.executor_id), html_escape(executor.name));
     table += "</tr>";
   }
   table += "</tbody></table>";
@@ -131,11 +130,11 @@ std::string render_resources_fragment(const ResourcesView& view) {
   body += "<h2>Partitions</h2><table><thead><tr><th>Name</th><th>State</th><th>Nodes</th><th>CPUs</th>"
           "<th>Time limit</th><th>GRES</th></tr></thead><tbody>";
   for (const PartitionInfo& partition : view.partitions) {
-    body += fmt::format("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td><td>{}</td></tr>",
-                        html_escape(partition.name), html_escape(partition.state),
-                        fmt::format("{}", partition.nodes_total), fmt::format("{}", partition.cpus_allocated),
-                        fmt::format("{}", partition.cpus_total), html_escape(partition.time_limit),
-                        html_escape(partition.gres));
+    body +=
+        fmt::format("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td><td>{}</td></tr>",
+                    html_escape(partition.name), html_escape(partition.state), fmt::format("{}", partition.nodes_total),
+                    fmt::format("{}", partition.cpus_allocated), fmt::format("{}", partition.cpus_total),
+                    html_escape(partition.time_limit), html_escape(partition.gres));
   }
   body += "</tbody></table>";
   body += "<h2>Nodes</h2><table><thead><tr><th>Name</th><th>Partition</th><th>State</th><th>CPUs</th>"
@@ -145,8 +144,7 @@ std::string render_resources_fragment(const ResourcesView& view) {
                         "<td>{2}</td><td>{3}</td><td>{4}/{5}</td><td>{6} MB</td><td>{7}</td></tr>",
                         html_escape(view.executor_id), html_escape(node.name), html_escape(node.partition),
                         html_escape(node.state), fmt::format("{}", node.cpus_allocated),
-                        fmt::format("{}", node.cpus_total), fmt::format("{}", node.memory_mb),
-                        html_escape(node.gres));
+                        fmt::format("{}", node.cpus_total), fmt::format("{}", node.memory_mb), html_escape(node.gres));
   }
   body += "</tbody></table><div id=\"node-detail\"></div>";
   return body;
@@ -224,11 +222,10 @@ std::string render_sandbox_editor(const SandboxEditorView& view) {
     body += fmt::format("<p class=\"{}\">{}</p>", view.status.rfind("error", 0U) == 0U ? "error" : "ok",
                         html_escape(view.status));
   }
-  body += fmt::format(
-      "<form hx-post=\"/ui/executors/{0}/sandbox\" hx-target=\"#tab-panel\">"
-      "<label>Working directory <input type=\"text\" name=\"working_dir\" value=\"{1}\"></label><br>"
-      "<table id=\"mounts\"><thead><tr><th>Path</th><th>Mode</th><th></th></tr></thead><tbody>",
-      html_escape(view.executor_id), html_escape(view.policy.working_dir));
+  body += fmt::format("<form hx-post=\"/ui/executors/{0}/sandbox\" hx-target=\"#tab-panel\">"
+                      "<label>Working directory <input type=\"text\" name=\"working_dir\" value=\"{1}\"></label><br>"
+                      "<table id=\"mounts\"><thead><tr><th>Path</th><th>Mode</th><th></th></tr></thead><tbody>",
+                      html_escape(view.executor_id), html_escape(view.policy.working_dir));
   for (const MountRule& mount : view.policy.mounts) {
     body += fmt::format("<tr class=\"mount-row\"><td><input type=\"text\" name=\"mount_path\" value=\"{}\"></td>"
                         "<td><select name=\"mount_mode\">"
@@ -244,10 +241,11 @@ std::string render_sandbox_editor(const SandboxEditorView& view) {
           "Add mount</button><br>";
   body += fmt::format("<label><input type=\"checkbox\" name=\"network\"{}> allow network</label><br>",
                       view.policy.flag(SandboxFlag::k_allow_network) ? " checked" : "");
-  for (const auto& [index, label] :
-       {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "unshare user"},
-        {SandboxFlag::k_unshare_pid, "unshare pid"}, {SandboxFlag::k_unshare_ipc, "unshare ipc"},
-        {SandboxFlag::k_unshare_uts, "unshare uts"}, {SandboxFlag::k_unshare_cgroup, "unshare cgroup"}}) {
+  for (const auto& [index, label] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "unshare user"},
+                                     {SandboxFlag::k_unshare_pid, "unshare pid"},
+                                     {SandboxFlag::k_unshare_ipc, "unshare ipc"},
+                                     {SandboxFlag::k_unshare_uts, "unshare uts"},
+                                     {SandboxFlag::k_unshare_cgroup, "unshare cgroup"}}) {
     body += fmt::format("<label><input type=\"checkbox\" name=\"unshare_{}\"{}> {}</label><br>", label,
                         view.policy.flag(index) ? " checked" : "", label);
   }
@@ -260,12 +258,12 @@ std::string render_jobs_fragment(const JobsView& view) {
   std::string body = "<table><thead><tr><th>Job</th><th>Name</th><th>Partition</th><th>State</th><th>CPUs</th>"
                      "<th>Time</th><th>Logs</th></tr></thead><tbody>";
   for (const JobInfo& job : view.jobs) {
-    body += fmt::format("<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td><td>{5}</td>"
-                        "<td><button hx-get=\"/ui/executors/{6}/jobs/{0}/logs?stream=stdout\" "
-                        "hx-target=\"#job-log-panel\">stdout</button></td></tr>",
-                        html_escape(job.job_id), html_escape(job.name), html_escape(job.partition),
-                        html_escape(job.state), fmt::format("{}", job.cpus), html_escape(job.time_used),
-                        html_escape(view.executor_id));
+    body +=
+        fmt::format("<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td><td>{5}</td>"
+                    "<td><button hx-get=\"/ui/executors/{6}/jobs/{0}/logs?stream=stdout\" "
+                    "hx-target=\"#job-log-panel\">stdout</button></td></tr>",
+                    html_escape(job.job_id), html_escape(job.name), html_escape(job.partition), html_escape(job.state),
+                    fmt::format("{}", job.cpus), html_escape(job.time_used), html_escape(view.executor_id));
   }
   body += "</tbody></table><div id=\"job-log-panel\"></div>";
   return body;

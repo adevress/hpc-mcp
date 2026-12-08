@@ -86,8 +86,7 @@ namespace {
 class ExecutorApp {
 public:
   ExecutorApp(dojio::RingEngine& ring, ExecutorRunOptions options)
-      : ring_(ring), options_(std::move(options)),
-        runner_(std::make_unique<AsyncSubprocessRunner>()),
+      : ring_(ring), options_(std::move(options)), runner_(std::make_unique<AsyncSubprocessRunner>()),
         slurm_(std::make_unique<SlurmClient>(ring, *runner_)) {
     SandboxPolicy policy = SandboxPolicy::make_default(options_.workdir);
     Result<PathJail> jail = PathJail::create(policy);
@@ -108,23 +107,24 @@ public:
       return make_error(ErrorOpcode::Disconnected, "tailpeer client creation failed: " + created.error().message);
     }
     client_ = std::move(*created);
-    client_->dial_tcp_port(k_rpc_tunnel_port, [this](dojio::RingEngine& engine, tailpeer::Result<tailpeer::TcpStream> stream) {
-      if (!stream) {
-        log_error("could not dial the server tunnel port: {}", stream.error().message);
-        return;
-      }
-      session_ = std::make_unique<RpcSession>(engine, std::make_unique<TailpeerRpcLink>(std::move(*stream)));
-      session_->start([this](const RpcMessage& message) { handle_inbound(message); });
-      slurm_->detect([this](dojio::RingEngine&, Result<SlurmEnvironment> environment) {
-        if (environment) {
-          SlurmEnvironment detected = *environment;
-          detected.bwrap_available = detected.bwrap_available && !options_.bwrap_path.empty();
-          slurm_->set_environment(std::move(detected));
-        }
-        send_hello();
-      });
-      log_info("connected to the mhpc server");
-    });
+    client_->dial_tcp_port(
+        k_rpc_tunnel_port, [this](dojio::RingEngine& engine, tailpeer::Result<tailpeer::TcpStream> stream) {
+          if (!stream) {
+            log_error("could not dial the server tunnel port: {}", stream.error().message);
+            return;
+          }
+          session_ = std::make_unique<RpcSession>(engine, std::make_unique<TailpeerRpcLink>(std::move(*stream)));
+          session_->start([this](const RpcMessage& message) { handle_inbound(message); });
+          slurm_->detect([this](dojio::RingEngine&, Result<SlurmEnvironment> environment) {
+            if (environment) {
+              SlurmEnvironment detected = *environment;
+              detected.bwrap_available = detected.bwrap_available && !options_.bwrap_path.empty();
+              slurm_->set_environment(std::move(detected));
+            }
+            send_hello();
+          });
+          log_info("connected to the mhpc server");
+        });
     return {};
   }
 
@@ -178,36 +178,48 @@ private:
     const Json& params = message.params;
 
     if (method == "slurm.list_partitions") {
-      slurm_->list_partitions([this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->list_partitions(
+          [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
       return;
     }
     if (method == "slurm.overview") {
-      slurm_->overview([this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->overview(
+          [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
       return;
     }
     if (method == "slurm.list_nodes") {
       const Json copy = params;
-      slurm_->list_nodes(copy, [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->list_nodes(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
       return;
     }
     if (method == "slurm.get_node_hardware") {
       const Json copy = params;
-      slurm_->node_hardware(copy, [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->node_hardware(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
       return;
     }
     if (method == "slurm.submit_job") {
       const Json copy = params;
-      slurm_->submit_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->submit_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
       return;
     }
     if (method == "slurm.list_jobs") {
       const Json copy = params;
-      slurm_->list_jobs(copy, [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->list_jobs(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
       return;
     }
     if (method == "slurm.get_job") {
       const Json copy = params;
-      slurm_->get_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) { send_response(message, std::move(result)); });
+      slurm_->get_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
       return;
     }
     if (method == "sandbox.get_policy") {

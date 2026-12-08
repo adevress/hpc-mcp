@@ -10,8 +10,8 @@
 #include <dojio/ring_engine.hpp>
 #include <mhpc/error.hpp>
 #include <mhpc/json.hpp>
-#include <mhpc/subprocess.hpp>
 #include <mhpc/slurm_types.hpp>
+#include <mhpc/subprocess.hpp>
 
 namespace mhpc {
 

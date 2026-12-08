@@ -203,29 +203,29 @@ void SlurmClient::run(std::vector<std::string> argv, std::string stdin_data, std
 void SlurmClient::detect(EnvCallback callback) {
   auto environment = environment_;
   auto* runner = &runner_;
-  run(sinfo_version_argv(), {}, 5000, [environment, runner, callback = std::move(callback)](
-                                          dojio::RingEngine& ring, Result<SubprocessResult> result) {
-    if (result && result->exit_code == 0) {
-      environment->slurm_available = true;
-      environment->slurm_version = parse_slurm_version(result->stdout_text);
-    } else {
-      environment->slurm_available = false;
-    }
-    SubprocessRequest probe{};
-    probe.argv = {"bwrap", "--version"};
-    probe.timeout = std::chrono::milliseconds(5000);
-    runner->run(ring, std::move(probe),
-                [environment, callback = std::move(callback)](dojio::RingEngine& probe_ring,
-                                                              Result<SubprocessResult> probe_result) {
-                  if (probe_result && probe_result->exit_code == 0) {
-                    environment->bwrap_available = true;
-                    environment->bwrap_version = trim(probe_result->stdout_text);
-                  } else {
-                    environment->bwrap_available = false;
-                  }
-                  callback(probe_ring, *environment);
-                });
-  });
+  run(sinfo_version_argv(), {}, 5000,
+      [environment, runner, callback = std::move(callback)](dojio::RingEngine& ring, Result<SubprocessResult> result) {
+        if (result && result->exit_code == 0) {
+          environment->slurm_available = true;
+          environment->slurm_version = parse_slurm_version(result->stdout_text);
+        } else {
+          environment->slurm_available = false;
+        }
+        SubprocessRequest probe{};
+        probe.argv = {"bwrap", "--version"};
+        probe.timeout = std::chrono::milliseconds(5000);
+        runner->run(ring, std::move(probe),
+                    [environment, callback = std::move(callback)](dojio::RingEngine& probe_ring,
+                                                                  Result<SubprocessResult> probe_result) {
+                      if (probe_result && probe_result->exit_code == 0) {
+                        environment->bwrap_available = true;
+                        environment->bwrap_version = trim(probe_result->stdout_text);
+                      } else {
+                        environment->bwrap_available = false;
+                      }
+                      callback(probe_ring, *environment);
+                    });
+      });
 }
 
 void SlurmClient::list_partitions(JsonCallback callback) {
@@ -402,8 +402,7 @@ void SlurmClient::get_job(const Json& params, JsonCallback callback) {
         fallback.argv = sacct_job_argv(*job_id);
         fallback.timeout = std::chrono::milliseconds(15000);
         runner->run(*engine, std::move(fallback),
-                    [callback = std::move(callback)](dojio::RingEngine& acc_ring,
-                                                     Result<SubprocessResult> acc_result) {
+                    [callback = std::move(callback)](dojio::RingEngine& acc_ring, Result<SubprocessResult> acc_result) {
                       Result<SubprocessResult> checked = require_success(std::move(acc_result), "sacct");
                       if (!checked) {
                         callback(acc_ring, checked.error());

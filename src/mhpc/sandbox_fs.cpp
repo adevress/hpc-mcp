@@ -75,17 +75,16 @@ void read_finish(dojio::SharedValue<ReadState> state, std::string content, bool 
 
 void read_on_open(dojio::SharedValue<ReadState> state, dojio::FileDescriptor fd) {
   state->fd = fd;
-  state->ring->submit(dojio::fstat(fd),
-                      [state](dojio::RingEngine&, dojio::Result<dojio::FstatResult> result) {
-                        if (!result) {
-                          const MhpcError error = dojio_error_to_mhpc(result.error(), "fstat");
-                          close_fd(*state->ring, state->fd);
-                          state->callback(*state->ring, error);
-                          return;
-                        }
-                        const std::uint64_t size = static_cast<std::uint64_t>(result->st_size);
-                        read_on_stat(state, size);
-                      });
+  state->ring->submit(dojio::fstat(fd), [state](dojio::RingEngine&, dojio::Result<dojio::FstatResult> result) {
+    if (!result) {
+      const MhpcError error = dojio_error_to_mhpc(result.error(), "fstat");
+      close_fd(*state->ring, state->fd);
+      state->callback(*state->ring, error);
+      return;
+    }
+    const std::uint64_t size = static_cast<std::uint64_t>(result->st_size);
+    read_on_stat(state, size);
+  });
 }
 
 void read_on_stat(dojio::SharedValue<ReadState> state, std::uint64_t total_bytes) {
@@ -262,7 +261,7 @@ void SandboxFs::list(std::string path, ListCallback callback) {
       continue;
     }
     const std::string full = *resolved + "/" + name;
-    struct stat stat_buffer {};
+    struct stat stat_buffer{};
     if (::lstat(full.c_str(), &stat_buffer) != 0) {
       continue;
     }

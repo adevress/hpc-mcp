@@ -30,8 +30,8 @@ int main() {
   });
 
   bench.run("rpc frame decode", [&] {
-    const mhpc::Result<mhpc::RpcMessage> decoded =
-        mhpc::decode_rpc_payload(std::string_view{reinterpret_cast<const char*>(frame->data() + 4U), frame->size() - 4U});
+    const mhpc::Result<mhpc::RpcMessage> decoded = mhpc::decode_rpc_payload(
+        std::string_view{reinterpret_cast<const char*>(frame->data() + 4U), frame->size() - 4U});
     ankerl::nanobench::doNotOptimizeAway(decoded->method.size());
   });
 

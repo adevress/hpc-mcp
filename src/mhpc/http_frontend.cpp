@@ -130,8 +130,7 @@ using HttpStatus = kiwaii::http::Status;
   std::size_t start = 0;
   while (start <= cookie->size()) {
     const std::size_t end = cookie->find(';', start);
-    std::string_view pair =
-        cookie->substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
+    std::string_view pair = cookie->substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
     while (!pair.empty() && pair.front() == ' ') {
       pair.remove_prefix(1U);
     }
@@ -366,16 +365,16 @@ void HttpFrontend::handle_mcp(const Request& request, RequestResponder respond) 
       respond_json(respond, HttpStatus::Ok, jsonrpc_result(id, mcp_tool_success(result)));
       return;
     }
-    registry_.call(plan->executor_id, plan->rpc_method, plan->rpc_params,
-                   [respond = std::move(respond), id](Result<Json> result) mutable {
-                     if (!result) {
-                       respond_json(respond, HttpStatus::Ok,
-                                    jsonrpc_result(id, mcp_tool_error(error_to_string(result.error()))));
-                       return;
-                     }
-                     respond_json(respond, HttpStatus::Ok, jsonrpc_result(id, mcp_tool_success(*result)));
-                   },
-                   30000);
+    registry_.call(
+        plan->executor_id, plan->rpc_method, plan->rpc_params,
+        [respond = std::move(respond), id](Result<Json> result) mutable {
+          if (!result) {
+            respond_json(respond, HttpStatus::Ok, jsonrpc_result(id, mcp_tool_error(error_to_string(result.error()))));
+            return;
+          }
+          respond_json(respond, HttpStatus::Ok, jsonrpc_result(id, mcp_tool_success(*result)));
+        },
+        30000);
     return;
   }
 
@@ -397,8 +396,7 @@ void HttpFrontend::handle_gui(const Request& request, RequestResponder respond) 
       if (token_equals(form_value(fields, "token"), options_.gui_token)) {
         Response out = Response::make(HttpStatus::SeeOther, "", "text/html");
         out.headers.set("Location", "/");
-        out.headers.set("Set-Cookie",
-                        "mhpc_gui_session=" + options_.gui_token + "; HttpOnly; SameSite=Strict; Path=/");
+        out.headers.set("Set-Cookie", "mhpc_gui_session=" + options_.gui_token + "; HttpOnly; SameSite=Strict; Path=/");
         respond(std::move(out));
         return;
       }
@@ -495,13 +493,14 @@ void HttpFrontend::handle_gui(const Request& request, RequestResponder respond) 
       Json params = Json::object();
       const std::optional<std::string_view> requested = query_param(query, "path");
       params.set("path", Json::string(requested.has_value() ? std::string{*requested} : std::string{}));
-      registry_.call(executor_id, "fs.list", std::move(params), [respond = std::move(respond)](Result<Json> result) mutable {
-        if (!result) {
-          respond_text(respond, HttpStatus::InternalServerError, error_to_string(result.error()));
-          return;
-        }
-        respond_text(respond, HttpStatus::Ok, json_pre(*result), "text/html; charset=utf-8");
-      });
+      registry_.call(executor_id, "fs.list", std::move(params),
+                     [respond = std::move(respond)](Result<Json> result) mutable {
+                       if (!result) {
+                         respond_text(respond, HttpStatus::InternalServerError, error_to_string(result.error()));
+                         return;
+                       }
+                       respond_text(respond, HttpStatus::Ok, json_pre(*result), "text/html; charset=utf-8");
+                     });
       return;
     }
     if (segments.size() == 4U && segments[3] == "sandbox") {

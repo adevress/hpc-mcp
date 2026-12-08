@@ -75,9 +75,9 @@ void ExecutorRegistry::call(std::string_view executor_id, std::string method, Js
       handler(make_error(ErrorOpcode::Disconnected, "executor session is gone"));
       return;
     }
-    entry.session->call(std::move(method), std::move(params),
-                        [handler = std::move(handler)](Result<Json> result) { handler(std::move(result)); },
-                        timeout_ms);
+    entry.session->call(
+        std::move(method), std::move(params),
+        [handler = std::move(handler)](Result<Json> result) { handler(std::move(result)); }, timeout_ms);
     return;
   }
   handler(make_error(ErrorOpcode::NotFound, "unknown executor id: " + std::string{executor_id}));

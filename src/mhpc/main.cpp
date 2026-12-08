@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <string>
 #include <string_view>
 
@@ -68,8 +69,8 @@ int run_executor_command(int argc, char** argv) {
       "workdir", "initial sandbox working directory", cxxopts::value<std::string>()->default_value(""))(
       "bwrap-path", "bubblewrap binary path", cxxopts::value<std::string>()->default_value("bwrap"))(
       "strict-sandbox", "enforce the sandbox even for WebGUI file browsing")(
-      "derp-map", "custom DERP map JSON URL", cxxopts::value<std::string>()->default_value(""))(
-      "verbose", "verbose logging")("help", "print help");
+      "derp-map", "custom DERP map JSON URL",
+      cxxopts::value<std::string>()->default_value(""))("verbose", "verbose logging")("help", "print help");
   const cxxopts::ParseResult result = options.parse(argc, argv);
   if (result.count("help") != 0U) {
     fmt::print("{}\n", options.help());
@@ -91,20 +92,26 @@ int run_executor_command(int argc, char** argv) {
 } // namespace
 
 int main(int argc, char** argv) {
-  if (argc >= 2) {
-    const std::string_view command = argv[1];
-    if (command == "serve") {
-      return run_serve(argc - 1, argv + 1);
+  try {
+    if (argc >= 2) {
+      const std::string_view command = argv[1];
+      if (command == "serve") {
+        return run_serve(argc - 1, argv + 1);
+      }
+      if (command == "executor") {
+        return run_executor_command(argc - 1, argv + 1);
+      }
+      if (command == "--version" || command == "-v") {
+        fmt::print("mhpc {}\n", mhpc::version_string());
+        return 0;
+      }
     }
-    if (command == "executor") {
-      return run_executor_command(argc - 1, argv + 1);
-    }
-    if (command == "--version" || command == "-v") {
-      fmt::print("mhpc {}\n", mhpc::version_string());
-      return 0;
-    }
+    fmt::print("usage:\n  mhpc serve [options]\n  mhpc executor --server <tc-address> [options]\n"
+               "  mhpc --version\n");
+    return argc >= 2 ? 1 : 0;
+  } catch (const std::exception& error) {
+    // cxxopts reports an unknown/malformed option by throwing; report it once.
+    fmt::print(stderr, "mhpc: {}\n", error.what());
+    return 2;
   }
-  fmt::print("usage:\n  mhpc serve [options]\n  mhpc executor --server <tc-address> [options]\n"
-             "  mhpc --version\n");
-  return argc >= 2 ? 1 : 0;
 }

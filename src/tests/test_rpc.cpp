@@ -48,8 +48,7 @@ TEST_CASE("rpc decoder reassembles split frames and coalesced frames") {
   mhpc::RpcFrameDecoder decoder;
   // feed the first frame one byte at a time
   for (const std::byte byte : *first_frame) {
-    const mhpc::Result<std::vector<mhpc::RpcMessage>> step =
-        decoder.push(std::span<const std::byte>{&byte, 1U});
+    const mhpc::Result<std::vector<mhpc::RpcMessage>> step = decoder.push(std::span<const std::byte>{&byte, 1U});
     REQUIRE(step.has_value());
     CHECK(step->size() <= 1U);
   }
@@ -74,9 +73,9 @@ TEST_CASE("rpc decoder rejects an oversized length prefix") {
 TEST_CASE("rpc mux correlates responses by id") {
   mhpc::RpcMuxCore core;
   mhpc::Result<mhpc::Json> received = mhpc::make_error(mhpc::ErrorOpcode::InternalError, "unset");
-  const mhpc::RpcMessage request =
-      core.make_request("x", mhpc::Json::object(),
-                        [&received](mhpc::Result<mhpc::Json> result) { received = std::move(result); }, 1000, 30000);
+  const mhpc::RpcMessage request = core.make_request(
+      "x", mhpc::Json::object(), [&received](mhpc::Result<mhpc::Json> result) { received = std::move(result); }, 1000,
+      30000);
   CHECK(request.id == 1U);
   CHECK(core.pending_count() == 1U);
 
@@ -94,9 +93,9 @@ TEST_CASE("rpc mux correlates responses by id") {
 TEST_CASE("rpc mux expires pending calls past their deadline") {
   mhpc::RpcMuxCore core;
   bool failed = false;
-  static_cast<void>(core.make_request("x", mhpc::Json::object(),
-                                      [&failed](mhpc::Result<mhpc::Json> result) { failed = !result.has_value(); }, 1000,
-                                      10));
+  static_cast<void>(core.make_request(
+      "x", mhpc::Json::object(), [&failed](mhpc::Result<mhpc::Json> result) { failed = !result.has_value(); }, 1000,
+      10));
   const std::vector<std::uint64_t> expired = core.expire(2000);
   CHECK(expired.size() == 1U);
   CHECK(failed);

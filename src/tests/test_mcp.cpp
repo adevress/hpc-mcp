@@ -61,7 +61,10 @@ TEST_CASE("tool planning selects the executor and the RPC method") {
   CHECK(remote->executor_id == "exec-1");
   CHECK(remote->rpc_params.string_at("path").value_or("") == "/data/x");
 
-  CHECK(!mhpc::plan_tool_call("cluster_list_executors", mhpc::Json::object(), {}).has_value());
+  const mhpc::Result<mhpc::ToolPlan> no_executor =
+      mhpc::plan_tool_call("cluster_list_executors", mhpc::Json::object(), {});
+  REQUIRE(no_executor.has_value());
+  CHECK(no_executor->kind == mhpc::ToolPlanKind::LocalListExecutors);
   executors.push_back(executor);
   CHECK(!mhpc::plan_tool_call("sandbox_fs_read", *mhpc::json_parse(R"({"path":"/x"})"), executors).has_value());
   CHECK(!mhpc::plan_tool_call("unknown_tool", mhpc::Json::object(), executors).has_value());

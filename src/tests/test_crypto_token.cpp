@@ -30,6 +30,4 @@ TEST_CASE("token comparison is exact and rejects empties") {
   CHECK(!mhpc::token_equals(*token, std::string(token->size(), '0')));
 }
 
-TEST_CASE("generate_token rejects zero length") {
-  CHECK(!mhpc::generate_token(0U).has_value());
-}
+TEST_CASE("generate_token rejects zero length") { CHECK(!mhpc::generate_token(0U).has_value()); }

@@ -1,6 +1,7 @@
 #include <mhpc/server_app.hpp>
 
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <utility>
@@ -74,6 +75,7 @@ int run_server(const ServerRunOptions& options) {
   } else {
     fmt::print("MCP token: available in the WebGUI dashboard\n");
   }
+  std::fflush(stdout);
 
   std::unique_ptr<tailpeer::Server> tunnel_server;
   if (!options.no_tunnel) {
@@ -115,6 +117,7 @@ int run_server(const ServerRunOptions& options) {
         }
         frontend.set_tc_address(address->str());
         fmt::print("Executor address: {}\n", address->str());
+        std::fflush(stdout);
       });
     }
   }

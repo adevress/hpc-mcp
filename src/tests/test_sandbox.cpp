@@ -29,9 +29,12 @@ struct TempTree {
   tree.writable = tree.root + "/rw";
   REQUIRE(::mkdir(tree.read_only.c_str(), 0755) == 0);
   REQUIRE(::mkdir(tree.writable.c_str(), 0755) == 0);
-  const int fd = ::open((tree.read_only + "/data.txt").c_str(), O_CREAT | O_WRONLY, 0644);
-  REQUIRE(fd >= 0);
-  ::close(fd);
+  const int read_only_fd = ::open((tree.read_only + "/data.txt").c_str(), O_CREAT | O_WRONLY, 0644);
+  REQUIRE(read_only_fd >= 0);
+  ::close(read_only_fd);
+  const int writable_fd = ::open((tree.writable + "/data.txt").c_str(), O_CREAT | O_WRONLY, 0644);
+  REQUIRE(writable_fd >= 0);
+  ::close(writable_fd);
   return tree;
 }
 

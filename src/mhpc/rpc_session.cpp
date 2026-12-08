@@ -46,31 +46,30 @@ TailpeerRpcLink::TailpeerRpcLink(tailpeer::TcpStream stream) : stream_(std::move
 
 void TailpeerRpcLink::read(dojio::RingEngine&, std::uint64_t max_bytes, ReadCallback callback) {
   auto buffer = tailpeer::PmrVector<std::byte>(static_cast<std::size_t>(max_bytes), tailpeer::default_resource());
-  stream_.read(std::move(buffer),
-               [callback = std::move(callback)](
-                   dojio::RingEngine& ring,
-                   tailpeer::Result<dojio::ReadResult<tailpeer::PmrVector<std::byte>>> result) mutable {
-                 if (!result) {
-                   callback(ring, tl::unexpected(to_mhpc_error(result.error())));
-                   return;
-                 }
-                 std::vector<std::byte> data(result->buffer.begin(),
-                                             result->buffer.begin() + static_cast<std::ptrdiff_t>(result->size));
-                 callback(ring, std::move(data));
-               });
+  stream_.read(
+      std::move(buffer),
+      [callback = std::move(callback)](
+          dojio::RingEngine& ring, tailpeer::Result<dojio::ReadResult<tailpeer::PmrVector<std::byte>>> result) mutable {
+        if (!result) {
+          callback(ring, tl::unexpected(to_mhpc_error(result.error())));
+          return;
+        }
+        std::vector<std::byte> data(result->buffer.begin(),
+                                    result->buffer.begin() + static_cast<std::ptrdiff_t>(result->size));
+        callback(ring, std::move(data));
+      });
 }
 
 void TailpeerRpcLink::write(dojio::RingEngine&, std::vector<std::byte> data, WriteCallback callback) {
-  stream_.write(std::move(data),
-                [callback = std::move(callback)](
-                    dojio::RingEngine& ring,
-                    tailpeer::Result<dojio::WriteResult<std::vector<std::byte>>> result) mutable {
-                  if (!result) {
-                    callback(ring, tl::unexpected(to_mhpc_error(result.error())));
-                    return;
-                  }
-                  callback(ring, result->size);
-                });
+  stream_.write(std::move(data), [callback = std::move(callback)](
+                                     dojio::RingEngine& ring,
+                                     tailpeer::Result<dojio::WriteResult<std::vector<std::byte>>> result) mutable {
+    if (!result) {
+      callback(ring, tl::unexpected(to_mhpc_error(result.error())));
+      return;
+    }
+    callback(ring, result->size);
+  });
 }
 
 void TailpeerRpcLink::close() { stream_.close(); }
@@ -252,8 +251,8 @@ void RpcSession::start(NotificationHandler on_notification) {
 }
 
 void RpcSession::call(std::string method, Json params, Handler handler, std::int64_t timeout_ms) {
-  RpcMessage message = state_->core.make_request(std::move(method), std::move(params), std::move(handler), now_ms(),
-                                                 timeout_ms);
+  RpcMessage message =
+      state_->core.make_request(std::move(method), std::move(params), std::move(handler), now_ms(), timeout_ms);
   Result<std::vector<std::byte>> frame = encode_rpc_frame(message);
   if (!frame) {
     state_->core.fail_all(frame.error());

@@ -28,7 +28,9 @@ void log_set_level(LogLevel level) { g_level = level; }
 
 LogLevel log_level() noexcept { return g_level; }
 
-bool log_enabled(LogLevel level) noexcept { return static_cast<std::uint8_t>(level) >= static_cast<std::uint8_t>(g_level); }
+bool log_enabled(LogLevel level) noexcept {
+  return static_cast<std::uint8_t>(level) >= static_cast<std::uint8_t>(g_level);
+}
 
 void log_write(LogLevel level, std::string message) {
   // stderr only, no <iostream>: secrets are never passed here.

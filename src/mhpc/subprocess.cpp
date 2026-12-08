@@ -47,8 +47,7 @@ void AsyncSubprocessRunner::read_next(dojio::SharedValue<State> state, dojio::Fi
   std::vector<std::byte> buffer(k_pipe_chunk);
   state->ring->submit(
       dojio::read(fd, std::move(buffer)),
-      [state, fd, is_stdout](dojio::RingEngine&,
-                             dojio::Result<dojio::ReadResult<std::vector<std::byte>>> result) {
+      [state, fd, is_stdout](dojio::RingEngine&, dojio::Result<dojio::ReadResult<std::vector<std::byte>>> result) {
         if (!result || result->size == 0U) {
           state->ring->submit(dojio::close(fd), [](dojio::RingEngine&, dojio::Result<dojio::CloseResult>) {});
           state->open_streams -= 1;
@@ -83,17 +82,16 @@ void AsyncSubprocessRunner::write_stdin(dojio::SharedValue<State> state) {
   std::vector<std::byte> data(count);
   std::memcpy(data.data(), state->request.stdin_data.data() + state->in_offset, count);
   state->in_offset += count;
-  state->ring->submit(
-      dojio::write(state->in_fd, std::move(data)),
-      [state](dojio::RingEngine&, dojio::Result<dojio::WriteResult<std::vector<std::byte>>> result) {
-        if (!result) {
-          state->ring->submit(dojio::close(state->in_fd),
-                              [](dojio::RingEngine&, dojio::Result<dojio::CloseResult>) {});
-          state->in_fd = dojio::FileDescriptor{};
-          return;
-        }
-        write_stdin(state);
-      });
+  state->ring->submit(dojio::write(state->in_fd, std::move(data)),
+                      [state](dojio::RingEngine&, dojio::Result<dojio::WriteResult<std::vector<std::byte>>> result) {
+                        if (!result) {
+                          state->ring->submit(dojio::close(state->in_fd),
+                                              [](dojio::RingEngine&, dojio::Result<dojio::CloseResult>) {});
+                          state->in_fd = dojio::FileDescriptor{};
+                          return;
+                        }
+                        write_stdin(state);
+                      });
 }
 
 void AsyncSubprocessRunner::try_reap(dojio::SharedValue<State> state) {

@@ -6,9 +6,8 @@
 #include <mhpc/slurm_parser.hpp>
 
 TEST_CASE("parse sinfo partitions") {
-  const std::string text =
-      "debug*|up|1:00:00|4|0/2/2/4|8/64/0/72|1:00:00|100000|gpu:a100:4|\n"
-      "batch|up|infinite|16|16/0/0/16|0/256/0/256|infinite|256000||\n";
+  const std::string text = "debug*|up|1:00:00|4|0/2/2/4|8/64/0/72|1:00:00|100000|gpu:a100:4|\n"
+                           "batch|up|infinite|16|16/0/0/16|0/256/0/256|infinite|256000||\n";
   const mhpc::Result<std::vector<mhpc::PartitionInfo>> partitions = mhpc::parse_sinfo_partitions(text);
   REQUIRE(partitions.has_value());
   REQUIRE(partitions->size() == 2U);
@@ -50,9 +49,8 @@ TEST_CASE("parse scontrol show node") {
 }
 
 TEST_CASE("parse squeue") {
-  const std::string text =
-      "12345|train|debug|RUNNING|alice|proj|normal|1|4|4|00:01:00|1:00:00|None|/home/alice|"
-      "/home/alice/out.log|/home/alice/err.log|\n";
+  const std::string text = "12345|train|debug|RUNNING|alice|proj|normal|1|4|4|00:01:00|1:00:00|None|/home/alice|"
+                           "/home/alice/out.log|/home/alice/err.log|\n";
   const mhpc::Result<std::vector<mhpc::JobInfo>> jobs = mhpc::parse_squeue(text);
   REQUIRE(jobs.has_value());
   REQUIRE(jobs->size() == 1U);

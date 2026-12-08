@@ -83,8 +83,7 @@ private:
 };
 
 /// Builds the exact bubblewrap argv for a policy and a command.
-[[nodiscard]] Result<std::vector<std::string>> build_bwrap_argv(const SandboxPolicy& policy,
-                                                                std::string_view bwrap_bin,
+[[nodiscard]] Result<std::vector<std::string>> build_bwrap_argv(const SandboxPolicy& policy, std::string_view bwrap_bin,
                                                                 std::span<const std::string> command);
 
 /// Single-quotes one argument for a /bin/sh wrapper script.

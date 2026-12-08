@@ -38,8 +38,7 @@ struct MhpcError {
 /// implicitly from an MhpcError: a fallible function can simply
 /// `return make_error(...)` without wrapping it in tl::unexpected at every call
 /// site.
-template <typename T>
-class Result : public tl::expected<T, MhpcError> {
+template <typename T> class Result : public tl::expected<T, MhpcError> {
 public:
   using Base = tl::expected<T, MhpcError>;
   using Base::Base;

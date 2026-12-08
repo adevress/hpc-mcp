@@ -13,8 +13,6 @@
 namespace mhpc::detail {
 
 /// Renders a double in a JSON-compatible representation.
-[[nodiscard]] inline std::string json_number(double value) {
-  return fmt::format("{}", value);
-}
+[[nodiscard]] inline std::string json_number(double value) { return fmt::format("{}", value); }
 
 } // namespace mhpc::detail

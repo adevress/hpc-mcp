@@ -478,10 +478,7 @@ std::vector<std::string> scontrol_job_argv(std::string_view job_id) {
 }
 
 std::vector<std::string> sacct_job_argv(std::string_view job_id) {
-  return {"sacct",
-          "--noheader",
-          "--parsable2",
-          "--jobs=" + std::string{job_id},
+  return {"sacct", "--noheader", "--parsable2", "--jobs=" + std::string{job_id},
           "--format=JobID,JobName,Partition,Account,QOS,State,ExitCode,Elapsed,Timelimit,NNodes,NCPUS,WorkDir,StdOut,"
           "StdErr"};
 }
