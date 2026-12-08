@@ -88,7 +88,7 @@ public:
   RpcSession(const RpcSession&) = delete;
   RpcSession& operator=(const RpcSession&) = delete;
 
-  void start(NotificationHandler on_notification);
+  void start(NotificationHandler on_notification, std::function<void()> on_closed = {});
   void call(std::string method, Json params, Handler handler, std::int64_t timeout_ms = 30000);
   void notify(std::string method, Json params);
   /// Sends an already-built envelope (used by the executor for responses).
@@ -99,6 +99,7 @@ public:
 
 private:
   struct State;
+  static void notify_closed(dojio::SharedValue<State> state);
   dojio::SharedValue<State> state_;
 };
 

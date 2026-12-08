@@ -168,7 +168,9 @@ struct RpcSession::State {
   std::deque<std::vector<std::byte>> write_queue;
   bool writing = false;
   bool closed = false;
+  bool close_notified = false;
   NotificationHandler on_notification;
+  std::function<void()> on_closed;
   std::function<void()> read_loop;
   std::function<void()> write_loop;
   std::function<void()> expire_loop;
@@ -184,8 +186,19 @@ RpcSession::~RpcSession() = default;
 RpcSession::RpcSession(RpcSession&&) noexcept = default;
 RpcSession& RpcSession::operator=(RpcSession&&) noexcept = default;
 
-void RpcSession::start(NotificationHandler on_notification) {
+void RpcSession::notify_closed(dojio::SharedValue<State> state) {
+  if (state->close_notified) {
+    return;
+  }
+  state->close_notified = true;
+  if (state->on_closed) {
+    state->on_closed();
+  }
+}
+
+void RpcSession::start(NotificationHandler on_notification, std::function<void()> on_closed) {
   state_->on_notification = std::move(on_notification);
+  state_->on_closed = std::move(on_closed);
 
   state_->write_loop = [state = state_]() {
     if (state->closed || state->writing || state->write_queue.empty() || state->link == nullptr) {
@@ -199,6 +212,7 @@ void RpcSession::start(NotificationHandler on_notification) {
       if (!result) {
         state->closed = true;
         state->core.fail_all(result.error());
+        notify_closed(state);
         return;
       }
       state->write_loop();
@@ -215,6 +229,7 @@ void RpcSession::start(NotificationHandler on_notification) {
                           if (!state->closed) {
                             state->closed = true;
                             state->core.fail_all(result.error());
+                            notify_closed(state);
                           }
                           return;
                         }
@@ -223,6 +238,7 @@ void RpcSession::start(NotificationHandler on_notification) {
                         if (!messages) {
                           state->closed = true;
                           state->core.fail_all(messages.error());
+                          notify_closed(state);
                           return;
                         }
                         for (const RpcMessage& message : *messages) {
@@ -251,6 +267,10 @@ void RpcSession::start(NotificationHandler on_notification) {
 }
 
 void RpcSession::call(std::string method, Json params, Handler handler, std::int64_t timeout_ms) {
+  if (state_->closed) {
+    handler(tl::unexpected(make_error(ErrorOpcode::Disconnected, "RPC session is closed")));
+    return;
+  }
   RpcMessage message =
       state_->core.make_request(std::move(method), std::move(params), std::move(handler), now_ms(), timeout_ms);
   Result<std::vector<std::byte>> frame = encode_rpc_frame(message);
@@ -268,6 +288,9 @@ void RpcSession::notify(std::string method, Json params) {
 }
 
 void RpcSession::send(const RpcMessage& message) {
+  if (state_->closed) {
+    return;
+  }
   Result<std::vector<std::byte>> frame = encode_rpc_frame(message);
   if (!frame) {
     return;
@@ -282,6 +305,7 @@ void RpcSession::close() {
   }
   state_->closed = true;
   state_->core.fail_all(make_error(ErrorOpcode::Disconnected, "RPC session closed"));
+  notify_closed(state_);
   if (state_->link != nullptr) {
     state_->link->close();
   }

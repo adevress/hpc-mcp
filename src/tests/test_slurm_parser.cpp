@@ -14,7 +14,10 @@ TEST_CASE("parse sinfo partitions") {
   CHECK((*partitions)[0].name == "debug");
   CHECK((*partitions)[0].is_default);
   CHECK((*partitions)[0].nodes_total == 4U);
-  CHECK((*partitions)[0].cpus_total == 144U);
+  CHECK((*partitions)[0].cpus_total == 72U);
+  CHECK((*partitions)[0].cpus_allocated == 8U);
+  CHECK((*partitions)[0].cpus_idle == 64U);
+  CHECK((*partitions)[0].cpus_other == 0U);
   CHECK((*partitions)[1].name == "batch");
   CHECK(!(*partitions)[1].is_default);
 }
@@ -48,9 +51,11 @@ TEST_CASE("parse scontrol show node") {
   CHECK(hardware->nics[0] == "ib");
 }
 
-TEST_CASE("parse squeue") {
-  const std::string text = "12345|train|debug|RUNNING|alice|proj|normal|1|4|4|00:01:00|1:00:00|None|/home/alice|"
-                           "/home/alice/out.log|/home/alice/err.log|\n";
+TEST_CASE("parse squeue tolerates a header row") {
+  const std::string text =
+      "JOBID|NAME|PARTITION|STATE|USER|ACCOUNT|QOS|NODES|TASKS|CPUS|TIME|TIME_LIMIT|REASON|WORKDIR|STDOUT|STDERR|\n"
+      "12345|train|debug|RUNNING|alice|proj|normal|1|4|4|00:01:00|1:00:00|None|/home/alice|"
+      "/home/alice/out.log|/home/alice/err.log|\n";
   const mhpc::Result<std::vector<mhpc::JobInfo>> jobs = mhpc::parse_squeue(text);
   REQUIRE(jobs.has_value());
   REQUIRE(jobs->size() == 1U);
@@ -58,6 +63,17 @@ TEST_CASE("parse squeue") {
   CHECK((*jobs)[0].state == "RUNNING");
   CHECK((*jobs)[0].cpus == 4U);
   CHECK((*jobs)[0].stdout_path == "/home/alice/out.log");
+}
+
+TEST_CASE("squeue argv asks for no header") {
+  const std::vector<std::string> argv = mhpc::squeue_argv(false, "");
+  bool has_noheader = false;
+  for (const std::string& element : argv) {
+    if (element == "-h") {
+      has_noheader = true;
+    }
+  }
+  CHECK(has_noheader);
 }
 
 TEST_CASE("parse scontrol show job") {

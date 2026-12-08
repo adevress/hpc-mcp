@@ -26,6 +26,9 @@ enum class ErrorOpcode : std::uint32_t {
   InternalError = 13,
 };
 
+/// Highest defined ErrorOpcode value; keeps wire/error mapping in sync.
+inline constexpr std::uint32_t k_error_opcode_max = static_cast<std::uint32_t>(ErrorOpcode::InternalError);
+
 /// A fallible operation's error: an opcode, an optional errno and a message.
 struct MhpcError {
   ErrorOpcode opcode = ErrorOpcode::InternalError;

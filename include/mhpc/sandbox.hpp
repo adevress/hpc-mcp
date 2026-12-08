@@ -91,7 +91,8 @@ private:
 
 /// RPC/MCP JSON representation of a policy.
 [[nodiscard]] Json sandbox_policy_to_json(const SandboxPolicy& policy);
-/// Parses a policy from its JSON representation.
-[[nodiscard]] Result<SandboxPolicy> sandbox_policy_from_json(const Json& value);
+/// Parses a policy from its JSON representation, overriding only the fields
+/// present in `value` and keeping `base` for the others.
+[[nodiscard]] Result<SandboxPolicy> sandbox_policy_from_json(const Json& value, const SandboxPolicy& base);
 
 } // namespace mhpc

@@ -139,7 +139,7 @@ Result<RpcMessage> decode_rpc_payload(std::string_view payload) {
       message.error.sys_errno = static_cast<std::int32_t>(error->int_at("errno").value_or(0));
       if (code.has_value()) {
         // Map the remote opcode name back to the local enum by scanning.
-        for (std::uint32_t candidate = 1; candidate <= 13U; candidate += 1) {
+        for (std::uint32_t candidate = 1; candidate <= k_error_opcode_max; candidate += 1) {
           const auto opcode = static_cast<ErrorOpcode>(candidate);
           if (error_opcode_name(opcode) == *code) {
             message.error.opcode = opcode;

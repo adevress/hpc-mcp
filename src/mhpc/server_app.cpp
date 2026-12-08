@@ -102,11 +102,16 @@ int run_server(const ServerRunOptions& options) {
         summary.name = peer_id;
         summary.connected_since_ms = now_ms();
         auto session = std::make_unique<RpcSession>(engine, std::make_unique<TailpeerRpcLink>(std::move(stream)));
-        session->start([&registry, peer_id](const RpcMessage& message) {
-          if (message.kind == RpcKind::Notification && message.method == "executor.hello") {
-            registry.update_summary(summary_from_hello(peer_id, message.params));
-          }
-        });
+        session->start(
+            [&registry, peer_id](const RpcMessage& message) {
+              if (message.kind == RpcKind::Notification && message.method == "executor.hello") {
+                registry.update_summary(summary_from_hello(peer_id, message.params));
+              }
+            },
+            [&registry, peer_id]() {
+              registry.remove(peer_id);
+              log_info("executor disconnected: {}", peer_id);
+            });
         const std::string executor_id = registry.add(std::move(summary), std::move(session));
         log_info("executor connected: {}", executor_id);
       });

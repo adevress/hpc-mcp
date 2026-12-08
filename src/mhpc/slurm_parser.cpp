@@ -208,15 +208,17 @@ Result<std::vector<PartitionInfo>> parse_sinfo_partitions(std::string_view text)
     info.state = trim(fields[1]);
     info.time_limit = trim(fields[2]);
     info.nodes_total = parse_u64_or(fields[3], 0);
+    // The A/I/O/T field already ends with the Total, so [3] is the total and
+    // [2] is "other"; do not re-sum the four counters.
     const auto node_counts = parse_state_counts(fields[4]);
     info.nodes_allocated = node_counts[0];
     info.nodes_idle = node_counts[1];
-    info.nodes_other = node_counts[2] + node_counts[3];
+    info.nodes_other = node_counts[2];
     const auto cpu_counts = parse_state_counts(fields[5]);
     info.cpus_allocated = cpu_counts[0];
     info.cpus_idle = cpu_counts[1];
-    info.cpus_other = cpu_counts[2] + cpu_counts[3];
-    info.cpus_total = cpu_counts[0] + cpu_counts[1] + cpu_counts[2] + cpu_counts[3];
+    info.cpus_other = cpu_counts[2];
+    info.cpus_total = cpu_counts[3];
     info.max_mem_per_node = trim(fields[7]);
     info.gres = trim(fields[8]);
     partitions.push_back(std::move(info));
@@ -242,7 +244,7 @@ Result<std::vector<NodeInfo>> parse_sinfo_nodes(std::string_view text) {
     const auto cpu_counts = parse_state_counts(fields[4]);
     info.cpus_allocated = cpu_counts[0];
     info.cpus_idle = cpu_counts[1];
-    info.cpus_other = cpu_counts[2] + cpu_counts[3];
+    info.cpus_other = cpu_counts[2];
     info.memory_mb = parse_u64_or(fields[5], 0);
     info.alloc_mem_mb = parse_u64_or(fields[6], 0);
     info.gres = trim(fields[7]);
@@ -314,6 +316,9 @@ Result<std::vector<JobInfo>> parse_squeue(std::string_view text) {
     const std::vector<std::string> fields = split_fields(line, '|');
     if (fields.size() < 16U) {
       return make_error(ErrorOpcode::SlurmCommandFailed, "unexpected squeue line: " + line);
+    }
+    if (trim(fields[0]) == "JOBID") {
+      continue; // tolerate a header row
     }
     JobInfo info{};
     info.job_id = trim(fields[0]);
@@ -461,7 +466,7 @@ std::vector<std::string> scontrol_node_argv(std::string_view node_name) {
 }
 
 std::vector<std::string> squeue_argv(bool all_users, std::string_view partition) {
-  std::vector<std::string> argv{"squeue"};
+  std::vector<std::string> argv{"squeue", "-h"};
   if (all_users) {
     argv.emplace_back("-a");
   }

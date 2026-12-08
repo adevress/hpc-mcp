@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <string_view>
+#include <vector>
 
 #include <dojio/ring_engine.hpp>
 #include <fmt/format.h>
@@ -20,6 +22,7 @@
 #include <mhpc/sandbox.hpp>
 #include <mhpc/sandbox_fs.hpp>
 #include <mhpc/slurm_client.hpp>
+#include <mhpc/slurm_parser.hpp>
 #include <mhpc/subprocess.hpp>
 #include <tailpeer/addr.hpp>
 #include <tailpeer/client.hpp>
@@ -76,6 +79,54 @@ namespace {
   out.set("path", Json::string(result.path));
   out.set("bytes_written", Json::integer(static_cast<std::int64_t>(result.bytes_written)));
   return out;
+}
+
+/// Wraps a user batch script in a bwrap invocation (used by sandbox_wrap).
+[[nodiscard]] Result<std::string> wrap_script_in_sandbox(const SandboxPolicy& policy, const std::string& bwrap_path,
+                                                         const std::string& script) {
+  const std::vector<std::string> command{"/bin/sh", "-c", script};
+  Result<std::vector<std::string>> argv = build_bwrap_argv(policy, bwrap_path, command);
+  if (!argv) {
+    return argv.error();
+  }
+  std::string wrapper = "#!/bin/sh\n";
+  wrapper += "exec";
+  for (const std::string& element : *argv) {
+    wrapper.push_back(' ');
+    wrapper += shell_quote(element);
+  }
+  wrapper.push_back('\n');
+  return wrapper;
+}
+
+/// Validates an optional submit path against the sandbox.
+[[nodiscard]] Status validate_submit_path(const PathJail& jail, const Json& params, std::string_view key) {
+  const std::string value{params.string_at(key).value_or("")};
+  if (value.empty()) {
+    return {};
+  }
+  Result<std::string> validated = jail.validate_write(value);
+  if (!validated) {
+    return validated.error();
+  }
+  return {};
+}
+
+/// Keeps only the last `lines` lines of a text blob (job-log tailing).
+[[nodiscard]] std::string tail_lines(std::string_view text, std::int64_t lines) {
+  if (lines <= 0) {
+    return std::string{text};
+  }
+  std::size_t seen = 0;
+  for (std::size_t index = text.size(); index > 0; index -= 1) {
+    if (text[index - 1U] == '\n') {
+      seen += 1;
+      if (seen > static_cast<std::size_t>(lines)) {
+        return std::string{text.substr(index)};
+      }
+    }
+  }
+  return std::string{text};
 }
 
 } // namespace
@@ -202,8 +253,27 @@ private:
       return;
     }
     if (method == "slurm.submit_job") {
-      const Json copy = params;
-      slurm_->submit_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+      const PathJail& jail = fs_->jail();
+      for (const std::string_view key :
+           {std::string_view{"working_dir"}, std::string_view{"output_path"}, std::string_view{"error_path"}}) {
+        Status path_valid = validate_submit_path(jail, params, key);
+        if (!path_valid) {
+          send_response(message, path_valid.error());
+          return;
+        }
+      }
+      Json effective = params;
+      if (effective.bool_at("sandbox_wrap").value_or(false)) {
+        const std::string script{effective.string_at("script").value_or("")};
+        Result<std::string> wrapper = wrap_script_in_sandbox(jail.policy(), options_.bwrap_path, script);
+        if (!wrapper) {
+          send_response(message, wrapper.error());
+          return;
+        }
+        effective.set("script", Json::string(*wrapper));
+        effective.set("sandbox_wrap", Json::boolean(false));
+      }
+      slurm_->submit_job(effective, [this, message](dojio::RingEngine&, Result<Json> result) {
         send_response(message, std::move(result));
       });
       return;
@@ -227,7 +297,7 @@ private:
       return;
     }
     if (method == "sandbox.set_policy") {
-      Result<SandboxPolicy> policy = sandbox_policy_from_json(params);
+      Result<SandboxPolicy> policy = sandbox_policy_from_json(params, fs_->jail().policy());
       if (!policy) {
         send_response(message, policy.error());
         return;
@@ -266,6 +336,65 @@ private:
       fs_->write(path, content, create_parents, [this, message](dojio::RingEngine&, Result<FsWriteResult> result) {
         send_response(message, result ? Result<Json>{fs_write_to_json(*result)} : Result<Json>{result.error()});
       });
+      return;
+    }
+    if (method == "fs.mkdir") {
+      const std::string path{params.string_at("path").value_or("")};
+      fs_->mkdir(path, [this, message, path](dojio::RingEngine&, Result<void> result) {
+        if (!result) {
+          send_response(message, result.error());
+          return;
+        }
+        Json out = Json::object();
+        out.set("path", Json::string(path));
+        send_response(message, std::move(out));
+      });
+      return;
+    }
+    if (method == "slurm.get_job_logs") {
+      const std::string job_id{params.string_at("job_id").value_or("")};
+      Status valid_id = validate_job_id(job_id);
+      if (!valid_id) {
+        send_response(message, valid_id.error());
+        return;
+      }
+      const std::string stream{params.string_at("stream").value_or("stdout")};
+      const Json request_params = params;
+      Json job_params = Json::object();
+      job_params.set("job_id", Json::string(job_id));
+      slurm_->get_job(
+          job_params, [this, message, request_params, stream, job_id](dojio::RingEngine&, Result<Json> job) {
+            if (!job) {
+              send_response(message, job.error());
+              return;
+            }
+            const std::string_view field = stream == "stderr" ? "stderr_path" : "stdout_path";
+            const std::string path{job->string_at(field).value_or("")};
+            if (path.empty()) {
+              send_response(message, make_error(ErrorOpcode::NotFound, "job has no log path"));
+              return;
+            }
+            FsReadRequest request{};
+            request.path = path;
+            request.offset = static_cast<std::uint64_t>(request_params.int_at("offset_bytes").value_or(0));
+            request.max_bytes = static_cast<std::uint64_t>(request_params.int_at("max_bytes").value_or(65536));
+            request.max_bytes = std::min<std::uint64_t>(request.max_bytes, 1024U * 1024U);
+            fs_->read(request, [this, message, stream, job_id, request_params](dojio::RingEngine&,
+                                                                               Result<FsReadResult> read_result) {
+              if (!read_result) {
+                send_response(message, read_result.error());
+                return;
+              }
+              Json out = fs_read_to_json(*read_result);
+              const std::int64_t tail = request_params.int_at("tail_lines").value_or(0);
+              if (tail > 0) {
+                out.set("content", Json::string(tail_lines(read_result->content, tail)));
+              }
+              out.set("job_id", Json::string(job_id));
+              out.set("stream", Json::string(stream));
+              send_response(message, std::move(out));
+            });
+          });
       return;
     }
     if (method == "executor.ping") {

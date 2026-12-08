@@ -1,6 +1,7 @@
 #include <mhpc/sandbox.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cstdint>
 #include <cstdlib>
@@ -290,13 +291,18 @@ Json sandbox_policy_to_json(const SandboxPolicy& policy) {
   return out;
 }
 
-Result<SandboxPolicy> sandbox_policy_from_json(const Json& value) {
+Result<SandboxPolicy> sandbox_policy_from_json(const Json& value, const SandboxPolicy& base) {
   if (!value.is_object()) {
     return make_error(ErrorOpcode::InvalidArgument, "sandbox policy must be an object");
   }
-  SandboxPolicy policy{};
-  policy.working_dir = std::string{value.string_at("working_dir").value_or("")};
+  SandboxPolicy policy = base;
+  const bool has_working_dir = value.find("working_dir") != nullptr;
+  const bool has_mounts = value.find("mounts") != nullptr;
+  if (has_working_dir) {
+    policy.working_dir = std::string{value.string_at("working_dir").value_or("")};
+  }
   if (const Json* mounts = value.find("mounts"); mounts != nullptr && mounts->is_array()) {
+    policy.mounts.clear();
     for (const Json& entry : mounts->array_items()) {
       MountRule rule{};
       rule.path = std::string{entry.string_at("path").value_or("")};
@@ -310,35 +316,47 @@ Result<SandboxPolicy> sandbox_policy_from_json(const Json& value) {
       }
       policy.mounts.push_back(std::move(rule));
     }
+  } else if (has_working_dir) {
+    // A bare working_dir update (the WebGUI form) must not leave the jail with
+    // no mount at all: expose the new directory read-write by default.
+    policy.mounts.clear();
+    if (!policy.working_dir.empty()) {
+      policy.mounts.push_back(MountRule{policy.working_dir, MountMode::ReadWrite});
+    }
   }
-  policy.set_flag(SandboxFlag::k_allow_network, value.bool_at("allow_network").value_or(false));
-  policy.set_flag(SandboxFlag::k_mount_system_ro, value.bool_at("mount_system_ro").value_or(true));
+  if (value.find("allow_network") != nullptr) {
+    policy.set_flag(SandboxFlag::k_allow_network, value.bool_at("allow_network").value_or(false));
+  }
+  if (value.find("mount_system_ro") != nullptr) {
+    policy.set_flag(SandboxFlag::k_mount_system_ro, value.bool_at("mount_system_ro").value_or(true));
+  }
   policy.set_flag(SandboxFlag::k_die_with_parent, true);
   policy.set_flag(SandboxFlag::k_new_session, true);
   policy.set_flag(SandboxFlag::k_clearenv, true);
-  for (const auto& [index, name] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
-                                    {SandboxFlag::k_unshare_pid, "pid"},
-                                    {SandboxFlag::k_unshare_ipc, "ipc"},
-                                    {SandboxFlag::k_unshare_uts, "uts"},
-                                    {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
-    policy.set_flag(index, true);
-  }
+  struct UnshareFlag {
+    std::uint64_t index;
+    const char* name;
+  };
+  const std::array<UnshareFlag, 5> unshare_flags{{
+      {SandboxFlag::k_unshare_user, "user"},
+      {SandboxFlag::k_unshare_pid, "pid"},
+      {SandboxFlag::k_unshare_ipc, "ipc"},
+      {SandboxFlag::k_unshare_uts, "uts"},
+      {SandboxFlag::k_unshare_cgroup, "cgroup"},
+  }};
   if (const Json* unshare = value.find("unshare"); unshare != nullptr && unshare->is_array()) {
-    for (const auto& [index, name] : {std::pair<std::uint64_t, const char*>{SandboxFlag::k_unshare_user, "user"},
-                                      {SandboxFlag::k_unshare_pid, "pid"},
-                                      {SandboxFlag::k_unshare_ipc, "ipc"},
-                                      {SandboxFlag::k_unshare_uts, "uts"},
-                                      {SandboxFlag::k_unshare_cgroup, "cgroup"}}) {
+    for (const UnshareFlag& flag : unshare_flags) {
       bool enabled = false;
       for (const Json& item : unshare->array_items()) {
-        if (item.as_string().value_or("") == name) {
+        if (item.as_string().value_or("") == flag.name) {
           enabled = true;
         }
       }
-      policy.set_flag(index, enabled);
+      policy.set_flag(flag.index, enabled);
     }
   }
   if (const Json* env = value.find("env_allowlist"); env != nullptr && env->is_array()) {
+    policy.env_allowlist.clear();
     for (const Json& item : env->array_items()) {
       policy.env_allowlist.push_back(std::string{item.as_string().value_or("")});
     }
