@@ -120,7 +120,7 @@ let
 
     src = mhpcSrc;
 
-    inherit (commonInputs) nativeBuildInputs buildInputs;
+    inherit (commonInputs) buildInputs;
     nativeBuildInputs = commonInputs.nativeBuildInputs ++ [ makeWrapper ];
 
     cmakeFlags = cmakeFlagsFor {

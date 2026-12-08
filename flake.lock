@@ -1,0 +1,98 @@
+{
+  "nodes": {
+    "dojio": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796657854,
+        "narHash": "sha256-Il+9+D1krh7hxxYEAQCOpjU9ibIuD7AgHgLrwzd5uRE=",
+        "owner": "radiostreams",
+        "repo": "dojio",
+        "rev": "cbf4af2a45a36a8b5e6c9bef021bc1eaf8c171e6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "radiostreams",
+        "repo": "dojio",
+        "rev": "cbf4af2a45a36a8b5e6c9bef021bc1eaf8c171e6",
+        "type": "github"
+      }
+    },
+    "kiwaii": {
+      "inputs": {
+        "dojio": [
+          "dojio"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796431536,
+        "narHash": "sha256-ti2+9fX2WdmPrptIJj3gRP19oD/735CvLLCIg9WDbz4=",
+        "owner": "adevress",
+        "repo": "kiwaii",
+        "rev": "708f257eec5ce704af05894cdf63fefa49cf08a4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "adevress",
+        "repo": "kiwaii",
+        "rev": "708f257eec5ce704af05894cdf63fefa49cf08a4",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796307004,
+        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "dojio": "dojio",
+        "kiwaii": "kiwaii",
+        "nixpkgs": "nixpkgs",
+        "tailpeer": "tailpeer"
+      }
+    },
+    "tailpeer": {
+      "inputs": {
+        "dojio": [
+          "dojio"
+        ],
+        "kiwaii": [
+          "kiwaii"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796771704,
+        "narHash": "sha256-0q2etp4y9f4fcqKpaRMXtm4kRpP4xyEv+ZpOtQDS4O4=",
+        "path": "/home/devresse/workspace/tailpeer",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/devresse/workspace/tailpeer",
+        "type": "path"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
