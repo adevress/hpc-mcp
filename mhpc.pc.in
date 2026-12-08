@@ -1,0 +1,12 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: mhpc
+Description: Attended twin-process HPC cluster control over MCP and tailpeer
+Version: 0.1.0
+Requires: dojio kiwaii tailpeer simdjson
+Requires.private: fmt tl-expected
+Cflags: -I${includedir}
+Libs: -L${libdir} -lmhpc

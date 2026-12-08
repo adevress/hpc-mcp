@@ -1,0 +1,7 @@
+build/
+build-*/
+.direnv/
+result
+result-*
+*.swp
+compile_commands.json

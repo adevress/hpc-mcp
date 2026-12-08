@@ -1,0 +1,53 @@
+version: "3"
+
+tasks:
+  build:
+    desc: Configure and build with the host toolchain
+    cmds:
+      - cmake -G Ninja -B build-agent .
+      - ninja -C build-agent
+
+  test:
+    desc: Build and run the unit tests
+    cmds:
+      - ctest --test-dir build-agent --output-on-failure
+
+  format:
+    desc: Rewrite include/ and src/ with clang-format
+    cmds:
+      - clang-format -i $(find include src -type f \( -name '*.hpp' -o -name '*.cpp' \))
+
+  check-format:
+    desc: Fail when sources are not clang-format clean
+    cmds:
+      - clang-format --dry-run --Werror $(find include src -type f \( -name '*.hpp' -o -name '*.cpp' \))
+
+  nix-build:
+    desc: Build the default Nix target
+    cmds:
+      - nix build .#mhpc
+
+  nix-tests:
+    desc: Run the Nix end-to-end test target
+    cmds:
+      - nix build .#tests
+
+  nix-format:
+    desc: Rewrite sources through the Nix format target
+    cmds:
+      - nix build .#format
+
+  nix-check-format:
+    desc: Check formatting through the Nix target
+    cmds:
+      - nix build .#formatCheck
+
+  nix-sanitizer-address:
+    desc: Build and run the tests under AddressSanitizer
+    cmds:
+      - nix build .#mhpc-address-sanitizer
+
+  nix-sanitizer-undefined:
+    desc: Build and run the tests under UndefinedBehaviorSanitizer
+    cmds:
+      - nix build .#mhpc-undefined-sanitizer

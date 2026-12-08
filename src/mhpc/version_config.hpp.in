@@ -1,0 +1,7 @@
+#pragma once
+
+// Generated from mhpc.pc.in by the top-level CMakeLists.txt.
+#define MHPC_VERSION_MAJOR @MHPC_VERSION_MAJOR@
+#define MHPC_VERSION_MINOR @MHPC_VERSION_MINOR@
+#define MHPC_VERSION_PATCH @MHPC_VERSION_PATCH@
+#define MHPC_VERSION_STRING "@MHPC_VERSION@"
