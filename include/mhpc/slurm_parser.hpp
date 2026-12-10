@@ -37,10 +37,17 @@ namespace mhpc {
 [[nodiscard]] std::vector<std::string> sacct_job_argv(std::string_view job_id);
 [[nodiscard]] std::vector<std::string> sbatch_argv(const JobSubmitSpec& spec);
 [[nodiscard]] std::vector<std::string> sinfo_version_argv();
+[[nodiscard]] std::vector<std::string> scancel_argv(std::string_view job_id);
+[[nodiscard]] std::vector<std::string> scontrol_hold_argv(std::string_view job_id);
+[[nodiscard]] std::vector<std::string> scontrol_release_argv(std::string_view job_id);
+[[nodiscard]] std::vector<std::string> scontrol_update_node_argv(std::string_view node_name, NodeAction action,
+                                                                 std::string_view reason);
 
+[[nodiscard]] Result<NodeAction> parse_node_action(std::string_view text);
 [[nodiscard]] Status validate_job_id(std::string_view job_id);
 [[nodiscard]] Status validate_identifier(std::string_view value, std::string_view field);
 [[nodiscard]] Status validate_node_name(std::string_view value);
+[[nodiscard]] Status validate_reason(std::string_view reason);
 [[nodiscard]] Status validate_submit_spec(const JobSubmitSpec& spec);
 
 } // namespace mhpc

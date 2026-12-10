@@ -57,6 +57,10 @@ namespace {
   tools.push_back(
       McpToolDef{"cluster_list_executors", "List the executors connected to this mhpc server.", object_schema({}, {})});
 
+  tools.push_back(McpToolDef{"executor_get_host_info",
+                             "Live CPU, memory, load, architecture and OS view of the executor login node.",
+                             object_schema({{"executor_id", executor_id_property()}}, {})});
+
   tools.push_back(McpToolDef{"slurm_get_cluster_overview",
                              "Summarize the Slurm cluster: partitions, node occupancy and the caller's jobs.",
                              object_schema({{"executor_id", executor_id_property()}}, {})});
@@ -117,6 +121,28 @@ namespace {
                                 {"max_bytes", integer_property("Maximum bytes to return (capped at 1 MiB)")}},
                                {"job_id"})});
 
+  tools.push_back(
+      McpToolDef{"slurm_cancel_job", "Cancel one job (scancel).",
+                 object_schema({{"executor_id", executor_id_property()}, {"job_id", string_property("Slurm job id")}},
+                               {"job_id"})});
+
+  tools.push_back(
+      McpToolDef{"slurm_hold_job", "Hold a pending/running job (scontrol hold).",
+                 object_schema({{"executor_id", executor_id_property()}, {"job_id", string_property("Slurm job id")}},
+                               {"job_id"})});
+
+  tools.push_back(
+      McpToolDef{"slurm_release_job", "Release a held job (scontrol release).",
+                 object_schema({{"executor_id", executor_id_property()}, {"job_id", string_property("Slurm job id")}},
+                               {"job_id"})});
+
+  tools.push_back(McpToolDef{"slurm_update_node", "Drain or resume one compute node (scontrol update).",
+                             object_schema({{"executor_id", executor_id_property()},
+                                            {"node_name", string_property("Node hostname")},
+                                            {"action", string_property("drain or resume")},
+                                            {"reason", string_property("Drain reason (optional)")}},
+                                           {"node_name", "action"})});
+
   tools.push_back(McpToolDef{"sandbox_get_policy", "Return the active sandbox policy of the executor.",
                              object_schema({{"executor_id", executor_id_property()}}, {})});
 
@@ -166,6 +192,21 @@ namespace {
   }
   if (tool == "slurm_get_job_logs") {
     return "slurm.get_job_logs";
+  }
+  if (tool == "slurm_cancel_job") {
+    return "slurm.cancel_job";
+  }
+  if (tool == "slurm_hold_job") {
+    return "slurm.hold_job";
+  }
+  if (tool == "slurm_release_job") {
+    return "slurm.release_job";
+  }
+  if (tool == "slurm_update_node") {
+    return "slurm.update_node";
+  }
+  if (tool == "executor_get_host_info") {
+    return "host.info";
   }
   if (tool == "sandbox_get_policy") {
     return "sandbox.get_policy";
@@ -226,7 +267,34 @@ Json executor_summary_to_json(const ExecutorSummary& summary) {
   out.set("bwrap_available", Json::boolean(summary.flag(ExecutorSummaryFlag::k_bwrap_available)));
   out.set("bwrap_version", Json::string(summary.bwrap_version));
   out.set("connected_since_ms", Json::integer(summary.connected_since_ms));
+  out.set("status", Json::string(std::string{executor_status_name(executor_status(summary))}));
+  out.set("last_ping_ms", Json::integer(summary.last_ping_ms));
+  out.set("last_pong_ms", Json::integer(summary.last_pong_ms));
+  out.set("ping_rtt_ms", Json::integer(summary.ping_rtt_ms));
+  out.set("missed_pings", Json::integer(static_cast<std::int64_t>(summary.missed_pings)));
   return out;
+}
+
+ExecutorStatus executor_status(const ExecutorSummary& summary) noexcept {
+  if (summary.missed_pings == 0U && summary.flag(ExecutorSummaryFlag::k_ping_ok)) {
+    return ExecutorStatus::Connected;
+  }
+  if (summary.missed_pings >= 3U) {
+    return ExecutorStatus::Unreachable;
+  }
+  return ExecutorStatus::Degraded;
+}
+
+std::string_view executor_status_name(ExecutorStatus status) noexcept {
+  switch (status) {
+  case ExecutorStatus::Connected:
+    return "connected";
+  case ExecutorStatus::Degraded:
+    return "degraded";
+  case ExecutorStatus::Unreachable:
+    return "unreachable";
+  }
+  return "unknown";
 }
 
 Result<McpSession> McpSessionStore::create(std::string protocol_version, std::string client_name) {

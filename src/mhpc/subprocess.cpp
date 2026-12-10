@@ -146,7 +146,7 @@ void AsyncSubprocessRunner::run(dojio::RingEngine& ring, SubprocessRequest reque
         ::close(fd);
       }
     }
-    callback(ring, make_last_os_error(ErrorOpcode::SubprocessFailed, "pipe2 failed"));
+    state->callback(ring, make_last_os_error(ErrorOpcode::SubprocessFailed, "pipe2 failed"));
     return;
   }
 
@@ -175,7 +175,7 @@ void AsyncSubprocessRunner::run(dojio::RingEngine& ring, SubprocessRequest reque
     for (const int fd : {in_pipe[0], in_pipe[1], out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]}) {
       ::close(fd);
     }
-    callback(ring, make_errno_error(ErrorOpcode::SubprocessFailed, "posix_spawn failed", spawn_error));
+    state->callback(ring, make_errno_error(ErrorOpcode::SubprocessFailed, "posix_spawn failed", spawn_error));
     return;
   }
 

@@ -41,7 +41,7 @@ int run_serve(int argc, char** argv) {
       "region", "tailpeer DERP region id (-1 = lowest latency)", cxxopts::value<std::int64_t>()->default_value("-1"))(
       "derp-map", "custom DERP map JSON URL", cxxopts::value<std::string>()->default_value(""))(
       "no-tunnel", "disable the tailpeer tunnel (GUI/MCP smoke test)")(
-      "print-mcp-token", "also print the MCP token to stdout")("verbose", "verbose logging")("help", "print help");
+      "verbose", "trace the executor connections and the RPC activity")("help", "print help");
   const cxxopts::ParseResult result = options.parse(argc, argv);
   if (result.count("help") != 0U) {
     fmt::print("{}\n", options.help());
@@ -55,7 +55,6 @@ int run_serve(int argc, char** argv) {
   run_options.region_id = result["region"].as<std::int64_t>();
   run_options.derp_map_url = result["derp-map"].as<std::string>();
   run_options.no_tunnel = result.count("no-tunnel") != 0U;
-  run_options.print_mcp_token = result.count("print-mcp-token") != 0U;
   run_options.verbose = result.count("verbose") != 0U;
   return mhpc::run_server(run_options);
 }
@@ -69,8 +68,8 @@ int run_executor_command(int argc, char** argv) {
       "workdir", "initial sandbox working directory", cxxopts::value<std::string>()->default_value(""))(
       "bwrap-path", "bubblewrap binary path", cxxopts::value<std::string>()->default_value("bwrap"))(
       "strict-sandbox", "enforce the sandbox even for WebGUI file browsing")(
-      "derp-map", "custom DERP map JSON URL",
-      cxxopts::value<std::string>()->default_value(""))("verbose", "verbose logging")("help", "print help");
+      "derp-map", "custom DERP map JSON URL", cxxopts::value<std::string>()->default_value(""))(
+      "verbose", "trace the tunnel connection, the ping probe and the RPC activity")("help", "print help");
   const cxxopts::ParseResult result = options.parse(argc, argv);
   if (result.count("help") != 0U) {
     fmt::print("{}\n", options.help());

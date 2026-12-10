@@ -11,7 +11,6 @@ struct ServerRunOptions {
   std::int64_t region_id = -1;
   std::string derp_map_url;
   bool no_tunnel = false;
-  bool print_mcp_token = false;
   bool verbose = false;
 };
 

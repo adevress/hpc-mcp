@@ -256,7 +256,7 @@ void RpcSession::start(NotificationHandler on_notification, std::function<void()
     if (state->closed) {
       return;
     }
-    state->core.expire(now_ms());
+    static_cast<void>(state->core.expire(now_ms()));
     state->ring->submit(dojio::Timer{std::chrono::milliseconds(1000)},
                         [state](dojio::RingEngine&, dojio::Result<dojio::TimeoutResult>) { state->expire_loop(); });
   };

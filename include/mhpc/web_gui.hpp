@@ -3,8 +3,11 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include <mhpc/access_control.hpp>
+#include <mhpc/host_info.hpp>
 #include <mhpc/mcp_protocol.hpp>
 #include <mhpc/sandbox.hpp>
 #include <mhpc/slurm_types.hpp>
@@ -22,17 +25,39 @@ struct FileEntryView {
   std::int64_t mtime_sec = 0;
 };
 
+/// Main page: live executor list plus the MCP/tunnel connection helpers.
 struct DashboardView {
   std::string http_url;
-  std::string mcp_token;
   std::string tc_address;
   std::vector<ExecutorSummary> executors;
+  std::size_t mcp_token_count = 0;
 };
 
-struct ResourcesView {
-  std::string executor_id;
+/// Live overview fragment of one executor: host resources + full Slurm view.
+struct ExecutorOverviewView {
+  ExecutorSummary summary;
+  bool has_host_info = false;
+  HostInfo host;
   std::vector<PartitionInfo> partitions;
   std::vector<NodeInfo> nodes;
+  std::vector<JobInfo> jobs;
+  std::string error;
+};
+
+/// Operator profile editor of one executor.
+struct ExecutorProfileView {
+  std::string executor_id;
+  ExecutorProfile profile;
+  std::string status;
+};
+
+/// MCP access-token management page / fragment.
+struct TokenPageView {
+  std::vector<McpTokenRecord> tokens;
+  std::vector<ExecutorSummary> executors;
+  std::string created_secret;
+  std::string created_label;
+  std::string error;
 };
 
 struct FileBrowserView {
@@ -55,9 +80,21 @@ struct JobsView {
 };
 
 [[nodiscard]] std::string render_login_page(std::string_view error);
-[[nodiscard]] std::string render_dashboard_page(const DashboardView& view);
+[[nodiscard]] std::string render_main_page(const DashboardView& view);
+
+/// Executor cards with real-time connection status; each card links to the
+/// executor detail page.
 [[nodiscard]] std::string render_executor_table(const std::vector<ExecutorSummary>& executors);
-[[nodiscard]] std::string render_resources_fragment(const ResourcesView& view);
+
+/// Full executor detail page (system + Slurm overview, profile editor, tabs).
+[[nodiscard]] std::string render_executor_page(const ExecutorSummary& summary, const ExecutorProfile& profile);
+[[nodiscard]] std::string render_executor_overview(const ExecutorOverviewView& view);
+[[nodiscard]] std::string render_profile_form(const ExecutorProfileView& view);
+
+/// Token management page and its swappable list fragment.
+[[nodiscard]] std::string render_tokens_page(const TokenPageView& view);
+[[nodiscard]] std::string render_token_list(const TokenPageView& view);
+
 [[nodiscard]] std::string render_node_detail(const NodeHardware& hardware);
 [[nodiscard]] std::string render_file_browser(const FileBrowserView& view);
 [[nodiscard]] std::string render_sandbox_editor(const SandboxEditorView& view);

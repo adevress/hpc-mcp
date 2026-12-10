@@ -31,7 +31,15 @@ public:
 
   [[nodiscard]] std::vector<ExecutorSummary> summaries() const;
 
+  /// Stable id of every connected executor, in connection order.
+  [[nodiscard]] std::vector<std::string> ids() const;
+
   [[nodiscard]] std::size_t size() const noexcept;
+
+  /// Ping bookkeeping driven by ExecutorMonitor.
+  void record_ping_sent(std::string_view executor_id, std::int64_t sent_ms);
+  void record_ping_success(std::string_view executor_id, std::int64_t pong_ms, std::int64_t rtt_ms);
+  void record_ping_failure(std::string_view executor_id, std::int64_t now_ms);
 
   /// Issues an RPC on the executor's session and completes the handler later.
   void call(std::string_view executor_id, std::string method, Json params, CallHandler handler,

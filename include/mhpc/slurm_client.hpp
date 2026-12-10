@@ -35,6 +35,12 @@ public:
   void submit_job(const Json& params, JsonCallback callback);
   void list_jobs(const Json& params, JsonCallback callback);
   void get_job(const Json& params, JsonCallback callback);
+  void cancel_job(const Json& params, JsonCallback callback);
+  void hold_job(const Json& params, JsonCallback callback);
+  void release_job(const Json& params, JsonCallback callback);
+  void update_node(const Json& params, JsonCallback callback);
+  /// Live resource view of the executor host.
+  void host_info(JsonCallback callback);
 
   [[nodiscard]] const SlurmEnvironment& environment() const noexcept { return *environment_; }
   void set_environment(SlurmEnvironment environment) { *environment_ = std::move(environment); }
@@ -56,5 +62,11 @@ private:
 [[nodiscard]] Json jobs_to_json(const std::vector<JobInfo>& jobs);
 [[nodiscard]] Json job_to_json(const JobInfo& job);
 [[nodiscard]] Json submit_result_to_json(const JobSubmitResult& result, const JobSubmitSpec& spec);
+
+/// JSON -> typed converters, the mirror of the `*_to_json` builders (used by the
+/// WebGUI overview fragment).
+[[nodiscard]] Result<std::vector<PartitionInfo>> partitions_from_json(const Json& value);
+[[nodiscard]] Result<std::vector<NodeInfo>> nodes_from_json(const Json& value);
+[[nodiscard]] Result<std::vector<JobInfo>> jobs_from_json(const Json& value);
 
 } // namespace mhpc

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include <mhpc/host_info.hpp>
 #include <mhpc/slurm_parser.hpp>
 
 namespace mhpc {
@@ -182,6 +183,118 @@ Json submit_result_to_json(const JobSubmitResult& result, const JobSubmitSpec& s
   out.set("error_path", Json::string(spec.error_path));
   out.set("sandbox_wrapped", Json::boolean(spec.flag(JobSubmitFlag::k_sandbox_wrap)));
   return out;
+}
+
+namespace {
+
+/// Returns an object field, or an empty array when it is missing.
+[[nodiscard]] Json json_field_or_empty(const Json& value, std::string_view key) {
+  const Json* found = value.find(key);
+  if (found == nullptr) {
+    return Json::array();
+  }
+  return *found;
+}
+
+[[nodiscard]] std::string json_string(const Json& value, std::string_view key) {
+  return std::string{value.string_at(key).value_or("")};
+}
+
+[[nodiscard]] std::uint64_t json_uint(const Json& value, std::string_view key) {
+  const std::optional<std::int64_t> found = value.int_at(key);
+  if (!found.has_value() || *found < 0) {
+    return 0U;
+  }
+  return static_cast<std::uint64_t>(*found);
+}
+
+} // namespace
+
+Result<std::vector<PartitionInfo>> partitions_from_json(const Json& value) {
+  const Json* list = value.find("partitions");
+  if (list == nullptr || !list->is_array()) {
+    return make_error(ErrorOpcode::ProtocolError, "missing partitions array");
+  }
+  std::vector<PartitionInfo> partitions;
+  partitions.reserve(list->array_items().size());
+  for (const Json& entry : list->array_items()) {
+    PartitionInfo partition{};
+    partition.name = json_string(entry, "name");
+    partition.state = json_string(entry, "state");
+    partition.is_default = entry.bool_at("is_default").value_or(false);
+    partition.time_limit = json_string(entry, "time_limit");
+    partition.nodes_total = json_uint(entry, "nodes_total");
+    partition.nodes_allocated = json_uint(entry, "nodes_allocated");
+    partition.nodes_idle = json_uint(entry, "nodes_idle");
+    partition.nodes_other = json_uint(entry, "nodes_other");
+    partition.cpus_total = json_uint(entry, "cpus_total");
+    partition.cpus_allocated = json_uint(entry, "cpus_allocated");
+    partition.cpus_idle = json_uint(entry, "cpus_idle");
+    partition.max_mem_per_node = json_string(entry, "max_mem_per_node");
+    partition.gres = json_string(entry, "gres");
+    partitions.push_back(std::move(partition));
+  }
+  return partitions;
+}
+
+Result<std::vector<NodeInfo>> nodes_from_json(const Json& value) {
+  const Json* list = value.find("nodes");
+  if (list == nullptr || !list->is_array()) {
+    return make_error(ErrorOpcode::ProtocolError, "missing nodes array");
+  }
+  std::vector<NodeInfo> nodes;
+  nodes.reserve(list->array_items().size());
+  for (const Json& entry : list->array_items()) {
+    NodeInfo node{};
+    node.name = json_string(entry, "name");
+    node.partition = json_string(entry, "partition");
+    node.state = json_string(entry, "state");
+    node.cpus_total = json_uint(entry, "cpus_total");
+    node.cpus_allocated = json_uint(entry, "cpus_allocated");
+    node.cpus_idle = json_uint(entry, "cpus_idle");
+    node.memory_mb = json_uint(entry, "memory_mb");
+    node.alloc_mem_mb = json_uint(entry, "alloc_mem_mb");
+    node.gres = json_string(entry, "gres");
+    node.gres_used = json_string(entry, "gres_used");
+    node.features = json_string(entry, "features");
+    nodes.push_back(std::move(node));
+  }
+  return nodes;
+}
+
+Result<std::vector<JobInfo>> jobs_from_json(const Json& value) {
+  const Json* list = value.find("jobs");
+  if (list == nullptr || !list->is_array()) {
+    return make_error(ErrorOpcode::ProtocolError, "missing jobs array");
+  }
+  std::vector<JobInfo> jobs;
+  jobs.reserve(list->array_items().size());
+  for (const Json& entry : list->array_items()) {
+    JobInfo job{};
+    job.job_id = json_string(entry, "job_id");
+    job.name = json_string(entry, "name");
+    job.partition = json_string(entry, "partition");
+    job.state = json_string(entry, "state");
+    job.user = json_string(entry, "user");
+    job.account = json_string(entry, "account");
+    job.qos = json_string(entry, "qos");
+    job.reason = json_string(entry, "reason");
+    job.work_dir = json_string(entry, "work_dir");
+    job.stdout_path = json_string(entry, "stdout_path");
+    job.stderr_path = json_string(entry, "stderr_path");
+    job.nodes = json_uint(entry, "nodes");
+    job.ntasks = json_uint(entry, "ntasks");
+    job.cpus = json_uint(entry, "cpus");
+    job.time_used = json_string(entry, "time_used");
+    job.time_limit = json_string(entry, "time_limit");
+    job.submit_time = json_string(entry, "submit_time");
+    job.start_time = json_string(entry, "start_time");
+    job.end_time = json_string(entry, "end_time");
+    job.exit_code = json_string(entry, "exit_code");
+    job.source = json_string(entry, "source");
+    jobs.push_back(std::move(job));
+  }
+  return jobs;
 }
 
 SlurmClient::SlurmClient(dojio::RingEngine& ring, ISubprocessRunner& runner)
@@ -419,15 +532,183 @@ void SlurmClient::get_job(const Json& params, JsonCallback callback) {
 }
 
 void SlurmClient::overview(JsonCallback callback) {
-  list_partitions([callback = std::move(callback)](dojio::RingEngine& ring, Result<Json> partitions) {
-    if (!partitions) {
-      callback(ring, partitions.error());
+  struct OverviewState {
+    Json payload = Json::object();
+    std::int32_t pending = 3;
+    bool finished = false;
+    JsonCallback callback;
+  };
+  auto state = dojio::SharedValue<OverviewState>::make(std::pmr::get_default_resource());
+  state->callback = std::move(callback);
+
+  list_partitions([state](dojio::RingEngine& ring, Result<Json> result) {
+    if (state->finished) {
       return;
     }
-    Json out = Json::object();
-    out.set("partitions", *partitions->find("partitions"));
-    callback(ring, std::move(out));
+    if (!result) {
+      state->finished = true;
+      state->callback(ring, result.error());
+      return;
+    }
+    state->payload.set("partitions", json_field_or_empty(*result, "partitions"));
+    state->pending -= 1;
+    if (state->pending == 0) {
+      state->finished = true;
+      state->callback(ring, state->payload);
+    }
   });
+  list_nodes(Json::object(), [state](dojio::RingEngine& ring, Result<Json> result) {
+    if (state->finished) {
+      return;
+    }
+    if (!result) {
+      state->finished = true;
+      state->callback(ring, result.error());
+      return;
+    }
+    state->payload.set("nodes", json_field_or_empty(*result, "nodes"));
+    state->pending -= 1;
+    if (state->pending == 0) {
+      state->finished = true;
+      state->callback(ring, state->payload);
+    }
+  });
+  list_jobs(Json::object(), [state](dojio::RingEngine& ring, Result<Json> result) {
+    if (state->finished) {
+      return;
+    }
+    if (!result) {
+      state->finished = true;
+      state->callback(ring, result.error());
+      return;
+    }
+    state->payload.set("jobs", json_field_or_empty(*result, "jobs"));
+    state->pending -= 1;
+    if (state->pending == 0) {
+      state->finished = true;
+      state->callback(ring, state->payload);
+    }
+  });
+}
+
+void SlurmClient::host_info(JsonCallback callback) { callback(ring_, host_info_to_json(collect_host_info())); }
+
+void SlurmClient::cancel_job(const Json& params, JsonCallback callback) {
+  const std::optional<std::string> job_id = param_string(params, "job_id");
+  if (!job_id.has_value()) {
+    callback(ring_, make_error(ErrorOpcode::InvalidArgument, "job_id is required"));
+    return;
+  }
+  Status valid = validate_job_id(*job_id);
+  if (!valid) {
+    callback(ring_, valid.error());
+    return;
+  }
+  run(scancel_argv(*job_id), {}, 15000,
+      [callback = std::move(callback), job_id = *job_id](dojio::RingEngine& ring, Result<SubprocessResult> result) {
+        Result<SubprocessResult> checked = require_success(std::move(result), "scancel");
+        if (!checked) {
+          callback(ring, checked.error());
+          return;
+        }
+        Json out = Json::object();
+        out.set("job_id", Json::string(job_id));
+        out.set("action", Json::string("cancel"));
+        out.set("result", Json::string(trim(checked->stdout_text)));
+        callback(ring, std::move(out));
+      });
+}
+
+void SlurmClient::hold_job(const Json& params, JsonCallback callback) {
+  const std::optional<std::string> job_id = param_string(params, "job_id");
+  if (!job_id.has_value()) {
+    callback(ring_, make_error(ErrorOpcode::InvalidArgument, "job_id is required"));
+    return;
+  }
+  Status valid = validate_job_id(*job_id);
+  if (!valid) {
+    callback(ring_, valid.error());
+    return;
+  }
+  run(scontrol_hold_argv(*job_id), {}, 15000,
+      [callback = std::move(callback), job_id = *job_id](dojio::RingEngine& ring, Result<SubprocessResult> result) {
+        Result<SubprocessResult> checked = require_success(std::move(result), "scontrol hold");
+        if (!checked) {
+          callback(ring, checked.error());
+          return;
+        }
+        Json out = Json::object();
+        out.set("job_id", Json::string(job_id));
+        out.set("action", Json::string("hold"));
+        out.set("result", Json::string(trim(checked->stdout_text)));
+        callback(ring, std::move(out));
+      });
+}
+
+void SlurmClient::release_job(const Json& params, JsonCallback callback) {
+  const std::optional<std::string> job_id = param_string(params, "job_id");
+  if (!job_id.has_value()) {
+    callback(ring_, make_error(ErrorOpcode::InvalidArgument, "job_id is required"));
+    return;
+  }
+  Status valid = validate_job_id(*job_id);
+  if (!valid) {
+    callback(ring_, valid.error());
+    return;
+  }
+  run(scontrol_release_argv(*job_id), {}, 15000,
+      [callback = std::move(callback), job_id = *job_id](dojio::RingEngine& ring, Result<SubprocessResult> result) {
+        Result<SubprocessResult> checked = require_success(std::move(result), "scontrol release");
+        if (!checked) {
+          callback(ring, checked.error());
+          return;
+        }
+        Json out = Json::object();
+        out.set("job_id", Json::string(job_id));
+        out.set("action", Json::string("release"));
+        out.set("result", Json::string(trim(checked->stdout_text)));
+        callback(ring, std::move(out));
+      });
+}
+
+void SlurmClient::update_node(const Json& params, JsonCallback callback) {
+  const std::optional<std::string> node_name = param_string(params, "node_name");
+  const std::optional<std::string> action_text = param_string(params, "action");
+  const std::string reason = param_string(params, "reason").value_or("");
+  if (!node_name.has_value() || !action_text.has_value()) {
+    callback(ring_, make_error(ErrorOpcode::InvalidArgument, "node_name and action are required"));
+    return;
+  }
+  Status valid = validate_node_name(*node_name);
+  if (!valid) {
+    callback(ring_, valid.error());
+    return;
+  }
+  valid = validate_reason(reason);
+  if (!valid) {
+    callback(ring_, valid.error());
+    return;
+  }
+  Result<NodeAction> action = parse_node_action(*action_text);
+  if (!action) {
+    callback(ring_, action.error());
+    return;
+  }
+  run(scontrol_update_node_argv(*node_name, *action, reason), {}, 15000,
+      [callback = std::move(callback), node_name = *node_name, action = *action,
+       reason](dojio::RingEngine& ring, Result<SubprocessResult> result) {
+        Result<SubprocessResult> checked = require_success(std::move(result), "scontrol update node");
+        if (!checked) {
+          callback(ring, checked.error());
+          return;
+        }
+        Json out = Json::object();
+        out.set("node_name", Json::string(node_name));
+        out.set("state", Json::string(action == NodeAction::Drain ? "drain" : "resume"));
+        out.set("reason", Json::string(reason));
+        out.set("result", Json::string(trim(checked->stdout_text)));
+        callback(ring, std::move(out));
+      });
 }
 
 } // namespace mhpc

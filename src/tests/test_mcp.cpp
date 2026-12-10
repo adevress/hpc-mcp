@@ -5,10 +5,15 @@
 
 #include <mhpc/mcp_protocol.hpp>
 
-TEST_CASE("the MCP surface advertises thirteen tools") {
-  CHECK(mhpc::mcp_tools().size() == 13U);
+TEST_CASE("the MCP surface advertises discovery and cluster-control tools") {
+  CHECK(mhpc::mcp_tools().size() == 18U);
   CHECK(mhpc::find_mcp_tool("slurm_submit_job") != nullptr);
   CHECK(mhpc::find_mcp_tool("sandbox_fs_write") != nullptr);
+  CHECK(mhpc::find_mcp_tool("slurm_cancel_job") != nullptr);
+  CHECK(mhpc::find_mcp_tool("slurm_hold_job") != nullptr);
+  CHECK(mhpc::find_mcp_tool("slurm_release_job") != nullptr);
+  CHECK(mhpc::find_mcp_tool("slurm_update_node") != nullptr);
+  CHECK(mhpc::find_mcp_tool("executor_get_host_info") != nullptr);
   CHECK(mhpc::find_mcp_tool("does_not_exist") == nullptr);
   for (const mhpc::McpToolDef& tool : mhpc::mcp_tools()) {
     CHECK(tool.input_schema.string_at("type").value_or("") == "object");
@@ -61,6 +66,25 @@ TEST_CASE("tool planning selects the executor and the RPC method") {
   CHECK(remote->executor_id == "exec-1");
   CHECK(remote->rpc_params.string_at("path").value_or("") == "/data/x");
 
+  const mhpc::Result<mhpc::ToolPlan> cancel =
+      mhpc::plan_tool_call("slurm_cancel_job", *mhpc::json_parse(R"({"job_id":"42"})"), executors);
+  REQUIRE(cancel.has_value());
+  CHECK(cancel->rpc_method == "slurm.cancel_job");
+  CHECK(cancel->rpc_params.string_at("job_id").value_or("") == "42");
+
+  const mhpc::Result<mhpc::ToolPlan> node = mhpc::plan_tool_call(
+      "slurm_update_node", *mhpc::json_parse(R"({"node_name":"node01","action":"drain"})"), executors);
+  REQUIRE(node.has_value());
+  CHECK(node->rpc_method == "slurm.update_node");
+
+  const mhpc::Result<mhpc::ToolPlan> host =
+      mhpc::plan_tool_call("executor_get_host_info", mhpc::Json::object(), executors);
+  REQUIRE(host.has_value());
+  CHECK(host->rpc_method == "host.info");
+
+  // Tokens restrict the visible executor set: an empty set hides every executor.
+  CHECK(!mhpc::plan_tool_call("slurm_cancel_job", *mhpc::json_parse(R"({"job_id":"42"})"), {}).has_value());
+
   const mhpc::Result<mhpc::ToolPlan> no_executor =
       mhpc::plan_tool_call("cluster_list_executors", mhpc::Json::object(), {});
   REQUIRE(no_executor.has_value());
@@ -87,5 +111,5 @@ TEST_CASE("initialize result advertises tools and the server name") {
   CHECK(result.string_at("protocolVersion").value_or("") == "2025-03-26");
   REQUIRE(result.find("serverInfo") != nullptr);
   CHECK(result.find("serverInfo")->string_at("name").value_or("") == "mhpc");
-  CHECK(mhpc::mcp_tools_list_result().find("tools")->array_items().size() == 13U);
+  CHECK(mhpc::mcp_tools_list_result().find("tools")->array_items().size() == 18U);
 }

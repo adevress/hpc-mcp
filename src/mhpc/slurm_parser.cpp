@@ -490,6 +490,45 @@ std::vector<std::string> sacct_job_argv(std::string_view job_id) {
 
 std::vector<std::string> sinfo_version_argv() { return {"sinfo", "--version"}; }
 
+std::vector<std::string> scancel_argv(std::string_view job_id) { return {"scancel", std::string{job_id}}; }
+
+std::vector<std::string> scontrol_hold_argv(std::string_view job_id) {
+  return {"scontrol", "hold", std::string{job_id}};
+}
+
+std::vector<std::string> scontrol_release_argv(std::string_view job_id) {
+  return {"scontrol", "release", std::string{job_id}};
+}
+
+std::vector<std::string> scontrol_update_node_argv(std::string_view node_name, NodeAction action,
+                                                   std::string_view reason) {
+  std::vector<std::string> argv{"scontrol", "update", "NodeName=" + std::string{node_name},
+                                action == NodeAction::Drain ? "State=DRAIN" : "State=RESUME"};
+  if (!reason.empty()) {
+    argv.push_back("Reason=" + std::string{reason});
+  }
+  return argv;
+}
+
+Result<NodeAction> parse_node_action(std::string_view text) {
+  std::string lowered;
+  lowered.reserve(text.size());
+  for (const char raw : trim(text)) {
+    if (raw >= 'A' && raw <= 'Z') {
+      lowered.push_back(static_cast<char>(raw - 'A' + 'a'));
+    } else {
+      lowered.push_back(raw);
+    }
+  }
+  if (lowered == "drain") {
+    return NodeAction::Drain;
+  }
+  if (lowered == "resume") {
+    return NodeAction::Resume;
+  }
+  return make_error(ErrorOpcode::InvalidArgument, "node action must be 'drain' or 'resume'");
+}
+
 std::vector<std::string> sbatch_argv(const JobSubmitSpec& spec) {
   std::vector<std::string> argv{"sbatch", "--parsable"};
   if (!spec.name.empty()) {
@@ -595,6 +634,19 @@ Status validate_node_name(std::string_view value) {
   for (const char raw : value) {
     if (!is_node_char(raw)) {
       return make_error(ErrorOpcode::InvalidArgument, "invalid node name");
+    }
+  }
+  return {};
+}
+
+Status validate_reason(std::string_view reason) {
+  if (reason.size() > 256U) {
+    return make_error(ErrorOpcode::InvalidArgument, "drain reason is too long");
+  }
+  for (const char raw : reason) {
+    const auto byte = static_cast<unsigned char>(raw);
+    if (byte < 0x20U || byte == 0x7FU) {
+      return make_error(ErrorOpcode::InvalidArgument, "drain reason contains control characters");
     }
   }
   return {};

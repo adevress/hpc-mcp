@@ -14,6 +14,7 @@
 #include <dojio/ring_engine.hpp>
 #include <fmt/format.h>
 #include <mhpc/error.hpp>
+#include <mhpc/host_info.hpp>
 #include <mhpc/json.hpp>
 #include <mhpc/log.hpp>
 #include <mhpc/mcp_protocol.hpp>
@@ -39,11 +40,6 @@ namespace {
     return std::string{buffer};
   }
   return "unknown";
-}
-
-[[nodiscard]] std::string username() {
-  const char* user = ::getenv("USER");
-  return user != nullptr ? std::string{user} : std::string{"unknown"};
 }
 
 [[nodiscard]] Json fs_list_to_json(const FsListResult& result) {
@@ -201,13 +197,16 @@ private:
     if (session_ == nullptr) {
       return;
     }
+    log_debug("sending executor.hello to the server");
     const SlurmEnvironment& environment = slurm_->environment();
     Json params = Json::object();
     params.set("protocol_version", Json::integer(static_cast<std::int64_t>(k_rpc_protocol_version)));
     params.set("name", Json::string(options_.name.empty() ? hostname() : options_.name));
-    params.set("hostname", Json::string(hostname()));
-    params.set("username", Json::string(username()));
-    params.set("arch", Json::string("aarch64"));
+    const HostInfo host = collect_host_info();
+    params.set("hostname", Json::string(host.hostname));
+    params.set("username", Json::string(host.username));
+    params.set("arch", Json::string(host.arch));
+    params.set("os_name", Json::string(host.os_name));
     params.set("slurm_available", Json::boolean(environment.slurm_available));
     params.set("slurm_version", Json::string(environment.slurm_version));
     params.set("bwrap_available", Json::boolean(environment.bwrap_available));
@@ -226,6 +225,7 @@ private:
       return;
     }
     const std::string& method = message.method;
+    log_debug("executor received request {} (id {})", method, message.id);
     const Json& params = message.params;
 
     if (method == "slurm.list_partitions") {
@@ -397,9 +397,44 @@ private:
           });
       return;
     }
+    if (method == "host.info") {
+      send_response(message, host_info_to_json(collect_host_info()));
+      return;
+    }
+    if (method == "slurm.cancel_job") {
+      const Json copy = params;
+      slurm_->cancel_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
+      return;
+    }
+    if (method == "slurm.hold_job") {
+      const Json copy = params;
+      slurm_->hold_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
+      return;
+    }
+    if (method == "slurm.release_job") {
+      const Json copy = params;
+      slurm_->release_job(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
+      return;
+    }
+    if (method == "slurm.update_node") {
+      const Json copy = params;
+      slurm_->update_node(copy, [this, message](dojio::RingEngine&, Result<Json> result) {
+        send_response(message, std::move(result));
+      });
+      return;
+    }
     if (method == "executor.ping") {
+      log_debug("executor answering executor.ping (id {})", message.id);
       Json result = Json::object();
       result.set("ts_ms", Json::integer(now_ms()));
+      result.set("name", Json::string(options_.name.empty() ? hostname() : options_.name));
+      result.set("slurm_available", Json::boolean(slurm_->environment().slurm_available));
       send_response(message, std::move(result));
       return;
     }

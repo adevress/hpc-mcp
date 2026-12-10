@@ -16,6 +16,12 @@ set(MHPC_LIB_SOURCES
   mhpc/slurm_client.cpp
   mhpc/sandbox_fs.cpp
   mhpc/mcp_protocol.cpp
+  mhpc/access_control.cpp
+  mhpc/host_info.cpp
+  mhpc/executor_monitor.cpp
+  mhpc/access_control.cpp
+  mhpc/host_info.cpp
+  mhpc/executor_monitor.cpp
   mhpc/web_gui.cpp
   mhpc/executor_registry.cpp
   mhpc/executor_app.cpp
@@ -28,8 +34,15 @@ set(MHPC_INTERNAL_HEADERS
   mhpc/web_assets.hpp
 )
 
+# Served from /assets/*: embedded into web_assets.hpp with `#embed`.
+set(MHPC_INTERNAL_ASSETS
+  mhpc/assets/htmx.min.js
+  mhpc/assets/style.css
+)
+set_source_files_properties(${MHPC_INTERNAL_ASSETS} PROPERTIES HEADER_FILE_ONLY TRUE)
+
 add_library(mhpc_lib STATIC)
-target_sources(mhpc_lib PRIVATE ${MHPC_LIB_SOURCES} ${MHPC_INTERNAL_HEADERS})
+target_sources(mhpc_lib PRIVATE ${MHPC_LIB_SOURCES} ${MHPC_INTERNAL_HEADERS} ${MHPC_INTERNAL_ASSETS})
 target_include_directories(
   mhpc_lib
   PUBLIC
@@ -70,6 +83,10 @@ if(MHPC_BUILD_TESTS)
       tests/test_rpc.cpp
       tests/test_mcp.cpp
       tests/test_web_gui.cpp
+      tests/test_access_control.cpp
+      tests/test_host_info.cpp
+      tests/test_access_control.cpp
+      tests/test_host_info.cpp
   )
   target_include_directories(mhpc_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(mhpc_unit_tests PRIVATE mhpc_lib doctest::doctest mhpc_runtime mhpc_crypto)

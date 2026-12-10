@@ -97,6 +97,12 @@ struct JobInfo {
   std::string source; // "scontrol" or "sacct"
 };
 
+/// Node control actions exposed by `slurm_update_node`.
+enum class NodeAction : std::uint8_t {
+  Drain = 0,
+  Resume = 1,
+};
+
 /// Bit positions for the submission flags.
 struct JobSubmitFlag {
   static constexpr std::uint64_t k_exclusive = 0;

@@ -27,7 +27,7 @@ struct McpToolDef {
   Json input_schema;
 };
 
-/// The 13 tools of the first milestone (see implementation-proposal.md §7.2).
+/// The MCP tools exposed by the server (read discovery + cluster control).
 [[nodiscard]] const std::vector<McpToolDef>& mcp_tools();
 [[nodiscard]] const McpToolDef* find_mcp_tool(std::string_view name);
 
@@ -35,8 +35,18 @@ struct McpToolDef {
 struct ExecutorSummaryFlag {
   static constexpr std::uint64_t k_slurm_available = 0;
   static constexpr std::uint64_t k_bwrap_available = 1;
-  static constexpr std::uint64_t k_count = 2;
+  static constexpr std::uint64_t k_ping_ok = 2;
+  static constexpr std::uint64_t k_count = 3;
 };
+
+/// Live connection state derived from the ping probe.
+enum class ExecutorStatus : std::uint8_t {
+  Connected = 0,
+  Degraded = 1,
+  Unreachable = 2,
+};
+
+[[nodiscard]] std::string_view executor_status_name(ExecutorStatus status) noexcept;
 
 /// The server-side view of one connected executor.
 struct ExecutorSummary {
@@ -48,11 +58,19 @@ struct ExecutorSummary {
   std::string slurm_version;
   std::string bwrap_version;
   std::int64_t connected_since_ms = 0;
+  std::int64_t last_ping_ms = 0;
+  std::int64_t last_pong_ms = 0;
+  std::int64_t ping_rtt_ms = -1;
+  std::uint64_t missed_pings = 0;
   std::bitset<ExecutorSummaryFlag::k_count> flags{};
 
   [[nodiscard]] bool flag(std::uint64_t index) const noexcept { return flags.test(static_cast<std::size_t>(index)); }
   void set_flag(std::uint64_t index, bool value) noexcept { flags.set(static_cast<std::size_t>(index), value); }
 };
+
+/// Connection status from the ping bookkeeping: connected when the last probe
+/// succeeded, unreachable after three consecutive misses.
+[[nodiscard]] ExecutorStatus executor_status(const ExecutorSummary& summary) noexcept;
 
 [[nodiscard]] Json executor_summary_to_json(const ExecutorSummary& summary);
 

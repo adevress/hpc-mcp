@@ -156,3 +156,44 @@ TEST_CASE("submission spec validation rejects bad options") {
   bad_time.time_limit = "1h;rm";
   CHECK(!mhpc::validate_submit_spec(bad_time).has_value());
 }
+
+TEST_CASE("cluster control argv builders keep every argument separate") {
+  const std::vector<std::string> cancel = mhpc::scancel_argv("12345");
+  REQUIRE(cancel.size() == 2U);
+  CHECK(cancel[0] == "scancel");
+  CHECK(cancel[1] == "12345");
+
+  const std::vector<std::string> hold = mhpc::scontrol_hold_argv("12345");
+  REQUIRE(hold.size() == 3U);
+  CHECK(hold[0] == "scontrol");
+  CHECK(hold[1] == "hold");
+  CHECK(hold[2] == "12345");
+
+  const std::vector<std::string> release = mhpc::scontrol_release_argv("12345_7");
+  REQUIRE(release.size() == 3U);
+  CHECK(release[1] == "release");
+  CHECK(release[2] == "12345_7");
+
+  const std::vector<std::string> drain =
+      mhpc::scontrol_update_node_argv("node01", mhpc::NodeAction::Drain, "maintenance window");
+  REQUIRE(drain.size() == 5U);
+  CHECK(drain[0] == "scontrol");
+  CHECK(drain[1] == "update");
+  CHECK(drain[2] == "NodeName=node01");
+  CHECK(drain[3] == "State=DRAIN");
+  CHECK(drain[4] == "Reason=maintenance window");
+
+  const std::vector<std::string> resume = mhpc::scontrol_update_node_argv("node01", mhpc::NodeAction::Resume, "");
+  REQUIRE(resume.size() == 4U);
+  CHECK(resume[3] == "State=RESUME");
+}
+
+TEST_CASE("node actions are parsed case-insensitively") {
+  REQUIRE(mhpc::parse_node_action("drain").has_value());
+  CHECK(*mhpc::parse_node_action("DRAIN") == mhpc::NodeAction::Drain);
+  CHECK(*mhpc::parse_node_action(" Resume ") == mhpc::NodeAction::Resume);
+  CHECK(!mhpc::parse_node_action("reboot").has_value());
+  CHECK(!mhpc::parse_node_action("").has_value());
+  CHECK(mhpc::validate_reason("hardware check").has_value());
+  CHECK(!mhpc::validate_reason("bad\nreason").has_value());
+}
